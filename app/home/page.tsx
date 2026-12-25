@@ -5,7 +5,7 @@ import { BottomNav } from "@/components/BottomNav";
 import { getSessionProfile } from "@/lib/auth";
 import {
   profileSummary,
-  quickStartFocus,
+  quickStartDetail,
   quickStartMessage,
 } from "@/lib/profile";
 
@@ -62,9 +62,7 @@ export default async function HomePage() {
           <p className="mt-1 text-base font-semibold leading-6">
             {quickStartMessage(profile)}
           </p>
-          <p className="mt-1 text-sm leading-5">
-            Focus: {quickStartFocus(profile)}
-          </p>
+          <p className="mt-1 text-sm leading-5">{quickStartDetail(profile)}</p>
         </section>
 
         <h2 className="mt-6 font-display text-sm uppercase tracking-[0.18em] text-muted">

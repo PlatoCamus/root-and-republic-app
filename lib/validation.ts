@@ -1,21 +1,12 @@
-import {
-  EXPERIENCE_LEVELS,
-  FOCUS_TAGS,
-  PROPERTY_TYPES,
-  type ExperienceLevel,
-  type FocusTag,
-  type PropertyType,
-} from "./constants";
-
 export type ProfileInput = {
   fullName: string;
-  zipCode: string;
-  propertyType: PropertyType;
-  lotSize: string | null;
-  householdSize: number;
-  primaryFocus: FocusTag[];
-  experienceLevel: ExperienceLevel;
-  marketingOptIn: boolean;
+  phoneNumber: string | null;
+  streetAddress: string | null;
+  city: string | null;
+  state: string | null;
+  zipCode: string | null;
+  emailMarketingOptIn: boolean;
+  smsMarketingOptIn: boolean;
 };
 
 export type FieldErrors = Record<string, string>;
@@ -26,6 +17,7 @@ export type ValidationResult<T> =
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ZIP_PATTERN = /^\d{5}$/;
+const STATE_PATTERN = /^[A-Z]{2}$/;
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -38,8 +30,24 @@ function readString(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
+function readBoolean(value: unknown): boolean {
+  return value === true || value === "true" || value === "on" || value === 1;
+}
+
 export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
+}
+
+export function phoneDigits(phone: string): string {
+  return phone.replace(/\D/g, "");
+}
+
+export function isValidPhoneNumber(phone: string): boolean {
+  const digits = phoneDigits(phone);
+  if (digits.length === 10) {
+    return true;
+  }
+  return digits.length === 11 && digits.startsWith("1");
 }
 
 export function validateSignupPayload(input: unknown): ValidationResult<{
@@ -95,55 +103,35 @@ export function validateProfilePayload(
   const errors: FieldErrors = {};
 
   const fullName = readString(body?.fullName);
+  const phoneNumber = readString(body?.phoneNumber);
+  const streetAddress = readString(body?.streetAddress);
+  const city = readString(body?.city);
+  const state = readString(body?.state).toUpperCase();
   const zipCode = readString(body?.zipCode);
-  const propertyType = readString(body?.propertyType);
-  const lotSizeRaw = readString(body?.lotSize);
-  const experienceLevel = readString(body?.experienceLevel);
-  const householdRaw = body?.householdSize;
-  const focusRaw = body?.primaryFocus;
-  const marketingOptIn = Boolean(body?.marketingOptIn);
+  const emailMarketingOptIn = readBoolean(body?.emailMarketingOptIn);
+  const smsMarketingOptIn = readBoolean(body?.smsMarketingOptIn);
 
   if (fullName.length < 2 || fullName.length > 80) {
     errors.fullName = "Enter your full name.";
   }
-  if (!ZIP_PATTERN.test(zipCode)) {
+
+  if (phoneNumber.length > 0 && !isValidPhoneNumber(phoneNumber)) {
+    errors.phoneNumber = "Enter a valid phone number.";
+  } else if (smsMarketingOptIn && !isValidPhoneNumber(phoneNumber)) {
+    errors.phoneNumber = "Enter a phone number to receive text updates.";
+  }
+
+  if (streetAddress.length > 120) {
+    errors.streetAddress = "Street address must be 120 characters or fewer.";
+  }
+  if (city.length > 80) {
+    errors.city = "City must be 80 characters or fewer.";
+  }
+  if (state.length > 0 && !STATE_PATTERN.test(state)) {
+    errors.state = "Enter a 2-letter state code.";
+  }
+  if (zipCode.length > 0 && !ZIP_PATTERN.test(zipCode)) {
     errors.zipCode = "Enter a 5-digit US ZIP code.";
-  }
-  if (!PROPERTY_TYPES.includes(propertyType as PropertyType)) {
-    errors.propertyType = "Choose a property type.";
-  }
-
-  const householdSize =
-    typeof householdRaw === "number"
-      ? householdRaw
-      : typeof householdRaw === "string"
-        ? Number(householdRaw)
-        : NaN;
-  if (!Number.isInteger(householdSize) || householdSize < 1 || householdSize > 30) {
-    errors.householdSize = "Household size must be a whole number of at least 1.";
-  }
-
-  if (!EXPERIENCE_LEVELS.includes(experienceLevel as ExperienceLevel)) {
-    errors.experienceLevel = "Choose an experience level.";
-  }
-
-  const primaryFocus: FocusTag[] = [];
-  if (!Array.isArray(focusRaw) || focusRaw.length === 0) {
-    errors.primaryFocus = "Choose at least one primary focus.";
-  } else {
-    for (const tag of focusRaw) {
-      if (typeof tag !== "string" || !FOCUS_TAGS.includes(tag as FocusTag)) {
-        errors.primaryFocus = "Primary focus includes an unknown tag.";
-        break;
-      }
-      if (!primaryFocus.includes(tag as FocusTag)) {
-        primaryFocus.push(tag as FocusTag);
-      }
-    }
-  }
-
-  if (lotSizeRaw.length > 40) {
-    errors.lotSize = "Lot size must be 40 characters or fewer.";
   }
 
   if (Object.keys(errors).length > 0) {
@@ -154,13 +142,13 @@ export function validateProfilePayload(
     ok: true,
     data: {
       fullName,
-      zipCode,
-      propertyType: propertyType as PropertyType,
-      lotSize: lotSizeRaw.length > 0 ? lotSizeRaw : null,
-      householdSize,
-      primaryFocus,
-      experienceLevel: experienceLevel as ExperienceLevel,
-      marketingOptIn,
+      phoneNumber: phoneNumber.length > 0 ? phoneNumber : null,
+      streetAddress: streetAddress.length > 0 ? streetAddress : null,
+      city: city.length > 0 ? city : null,
+      state: state.length > 0 ? state : null,
+      zipCode: zipCode.length > 0 ? zipCode : null,
+      emailMarketingOptIn,
+      smsMarketingOptIn,
     },
   };
 }

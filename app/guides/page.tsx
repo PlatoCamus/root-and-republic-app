@@ -27,7 +27,7 @@ export default async function GuidesPage() {
           <p className="mt-3 text-sm leading-6 text-muted">
             Apothecary recipes, off-grid build plans, and survival field guides
             will land here as offline-ready checklists. For now, start with your
-            homestead profile and the planner preview.
+            profile and the planner preview.
           </p>
         </section>
       </main>

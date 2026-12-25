@@ -1,4 +1,3 @@
-import type { ExperienceLevel, FocusTag, PropertyType } from "./constants";
 import { query } from "./db";
 import type { ProfileInput } from "./validation";
 
@@ -11,16 +10,22 @@ export type UserRecord = {
 export type ProfileRecord = {
   user_id: string;
   full_name: string;
-  zip_code: string;
-  property_type: PropertyType;
-  lot_size: string | null;
-  household_size: number;
-  primary_focus: FocusTag[];
-  experience_level: ExperienceLevel;
-  marketing_opt_in: boolean;
+  zip_code: string | null;
+  phone_number: string | null;
+  street_address: string | null;
+  city: string | null;
+  state: string | null;
+  email_marketing_opt_in: boolean;
+  sms_marketing_opt_in: boolean;
+  sms_opt_in_at: Date | null;
+  email_opt_in_at: Date | null;
   created_at: Date;
   updated_at: Date;
 };
+
+const PROFILE_COLUMNS = `user_id, full_name, zip_code, phone_number, street_address,
+            city, state, email_marketing_opt_in, sms_marketing_opt_in,
+            sms_opt_in_at, email_opt_in_at, created_at, updated_at`;
 
 export async function findUserByEmail(email: string): Promise<UserRecord | null> {
   const result = await query<UserRecord>(
@@ -57,8 +62,7 @@ export async function getProfileByUserId(
   userId: string,
 ): Promise<ProfileRecord | null> {
   const result = await query<ProfileRecord>(
-    `SELECT user_id, full_name, zip_code, property_type, lot_size, household_size,
-            primary_focus, experience_level, marketing_opt_in, created_at, updated_at
+    `SELECT ${PROFILE_COLUMNS}
      FROM user_profiles
      WHERE user_id = $1`,
     [userId],
@@ -66,37 +70,68 @@ export async function getProfileByUserId(
   return result.rows[0] ?? null;
 }
 
+function nextOptInAt(
+  currentlyOptedIn: boolean,
+  previouslyOptedIn: boolean,
+  previousAt: Date | null,
+): Date | null {
+  if (!currentlyOptedIn) {
+    return previousAt;
+  }
+  if (previouslyOptedIn && previousAt) {
+    return previousAt;
+  }
+  return new Date();
+}
+
 export async function upsertProfile(
   userId: string,
   profile: ProfileInput,
 ): Promise<ProfileRecord> {
+  const existing = await getProfileByUserId(userId);
+  const emailOptInAt = nextOptInAt(
+    profile.emailMarketingOptIn,
+    Boolean(existing?.email_marketing_opt_in),
+    existing?.email_opt_in_at ?? null,
+  );
+  const smsOptInAt = nextOptInAt(
+    profile.smsMarketingOptIn,
+    Boolean(existing?.sms_marketing_opt_in),
+    existing?.sms_opt_in_at ?? null,
+  );
+
   const result = await query<ProfileRecord>(
     `INSERT INTO user_profiles (
-        user_id, full_name, zip_code, property_type, lot_size, household_size,
-        primary_focus, experience_level, marketing_opt_in
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        user_id, full_name, zip_code, phone_number, street_address, city, state,
+        email_marketing_opt_in, sms_marketing_opt_in, email_opt_in_at, sms_opt_in_at,
+        marketing_opt_in
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $8)
      ON CONFLICT (user_id) DO UPDATE SET
         full_name = EXCLUDED.full_name,
         zip_code = EXCLUDED.zip_code,
-        property_type = EXCLUDED.property_type,
-        lot_size = EXCLUDED.lot_size,
-        household_size = EXCLUDED.household_size,
-        primary_focus = EXCLUDED.primary_focus,
-        experience_level = EXCLUDED.experience_level,
-        marketing_opt_in = EXCLUDED.marketing_opt_in,
+        phone_number = EXCLUDED.phone_number,
+        street_address = EXCLUDED.street_address,
+        city = EXCLUDED.city,
+        state = EXCLUDED.state,
+        email_marketing_opt_in = EXCLUDED.email_marketing_opt_in,
+        sms_marketing_opt_in = EXCLUDED.sms_marketing_opt_in,
+        email_opt_in_at = EXCLUDED.email_opt_in_at,
+        sms_opt_in_at = EXCLUDED.sms_opt_in_at,
+        marketing_opt_in = EXCLUDED.email_marketing_opt_in,
         updated_at = now()
-     RETURNING user_id, full_name, zip_code, property_type, lot_size, household_size,
-               primary_focus, experience_level, marketing_opt_in, created_at, updated_at`,
+     RETURNING ${PROFILE_COLUMNS}`,
     [
       userId,
       profile.fullName,
       profile.zipCode,
-      profile.propertyType,
-      profile.lotSize,
-      profile.householdSize,
-      profile.primaryFocus,
-      profile.experienceLevel,
-      profile.marketingOptIn,
+      profile.phoneNumber,
+      profile.streetAddress,
+      profile.city,
+      profile.state,
+      profile.emailMarketingOptIn,
+      profile.smsMarketingOptIn,
+      emailOptInAt,
+      smsOptInAt,
     ],
   );
   return result.rows[0];
@@ -105,29 +140,54 @@ export async function upsertProfile(
 export function serializeProfile(profile: ProfileRecord) {
   return {
     fullName: profile.full_name,
+    phoneNumber: profile.phone_number,
+    streetAddress: profile.street_address,
+    city: profile.city,
+    state: profile.state,
     zipCode: profile.zip_code,
-    propertyType: profile.property_type,
-    lotSize: profile.lot_size,
-    householdSize: profile.household_size,
-    primaryFocus: profile.primary_focus,
-    experienceLevel: profile.experience_level,
-    marketingOptIn: profile.marketing_opt_in,
+    emailMarketingOptIn: profile.email_marketing_opt_in,
+    smsMarketingOptIn: profile.sms_marketing_opt_in,
+    emailOptInAt: profile.email_opt_in_at,
+    smsOptInAt: profile.sms_opt_in_at,
   };
 }
 
+export function locationLabel(profile: ProfileRecord): string | null {
+  const city = profile.city?.trim() || "";
+  const state = profile.state?.trim() || "";
+  if (city && state) {
+    return `${city}, ${state}`;
+  }
+  if (city) {
+    return city;
+  }
+  if (state) {
+    return state;
+  }
+  return null;
+}
+
 export function profileSummary(profile: ProfileRecord): string {
-  const size = profile.lot_size ? ` · ${profile.lot_size}` : "";
-  return `${profile.zip_code} · ${profile.property_type}${size}`;
+  const name = profile.full_name.trim();
+  const location = locationLabel(profile);
+  if (name && location) {
+    return `${name} · ${location}`;
+  }
+  if (name) {
+    return name;
+  }
+  return "Member Profile Active";
 }
 
 export function quickStartMessage(profile: ProfileRecord): string {
-  const size = profile.lot_size ? `${profile.lot_size} ` : "";
-  return `Your ${size}${profile.property_type} starter plan is ready`;
+  const name = profile.full_name.trim();
+  if (!name) {
+    return "Welcome";
+  }
+  const firstName = name.split(/\s+/)[0];
+  return `Welcome, ${firstName}`;
 }
 
-export function quickStartFocus(profile: ProfileRecord): string {
-  if (profile.primary_focus.length === 0) {
-    return "Homestead";
-  }
-  return profile.primary_focus.join(" · ");
+export function quickStartDetail(profile: ProfileRecord): string {
+  return locationLabel(profile) ?? "Member Profile Active";
 }

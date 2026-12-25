@@ -25,10 +25,8 @@ export default async function PlannerPage() {
             Yard & Homestead Planner
           </h1>
           <p className="mt-3 text-sm leading-6 text-muted">
-            The planner will map raised beds, water, sun, and storage against
-            your {session.profile.property_type.toLowerCase()}
-            {session.profile.lot_size ? ` (${session.profile.lot_size})` : ""}.
-            This module is next in the Root & Republic field kit.
+            The planner will map raised beds, water, sun, and storage for your
+            property. This module is next in the Root & Republic field kit.
           </p>
         </section>
       </main>
