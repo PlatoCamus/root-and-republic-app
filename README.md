@@ -1,6 +1,6 @@
 # Root & Republic
 
-Mobile-first Progressive Web App for practical self-reliance. V0 covers account creation, contact and marketing profile onboarding, and the Workshop Dark Field Guides home.
+Mobile-first Progressive Web App for practical self-reliance. V0 covers account creation, contact and marketing profile onboarding, the Workshop Dark Field Guides home, a Quick Start Yard Planner, and a 10-remedy Apothecary Guide.
 
 ## Stack
 
@@ -32,7 +32,7 @@ npm run dev
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` | Local Next.js development server |
-| `npm test` | Unit tests for password hashing, session tokens, cookies, route gating, profile validation, initials, and navigation |
+| `npm test` | Unit tests for password hashing, session tokens, cookies, route gating, profile validation, initials, navigation, yard measurements, geocoding helpers, and apothecary batch scaling |
 | `npm run lint` | ESLint |
 | `npm run build` | Production build |
 | `npm start` | Run migrations, then start Next.js on `0.0.0.0:$PORT` |
@@ -55,7 +55,9 @@ This app is intended for Railway GitHub auto-deploy.
 - `/` — Create Account / Sign In
 - `/onboarding` — Contact details and marketing opt-in
 - `/home` — Field Guides hub
-- `/planner` — Homestead and yard planner preview
+- `/planner` — Quick Start Yard Planner with address lookup, satellite tracing, and saved measurements
+- `/apothecary` — 10-remedy Apothecary Guide
+- `/apothecary/[slug]` — Recipe detail with batch scaler and shopping list
 - `/guides` — Redirects to `/home`
 - `/profile` — View/edit profile and sign out, opened from the header avatar
 

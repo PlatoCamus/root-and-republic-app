@@ -152,6 +152,15 @@ export function serializeProfile(profile: ProfileRecord) {
   };
 }
 
+export function mailingAddressLine(profile: ProfileRecord): string {
+  const street = profile.street_address?.trim() || "";
+  const city = profile.city?.trim() || "";
+  const state = profile.state?.trim() || "";
+  const zip = profile.zip_code?.trim() || "";
+  const cityState = [city, state].filter(Boolean).join(", ");
+  return [street, cityState, zip].filter(Boolean).join(", ");
+}
+
 export function locationLabel(profile: ProfileRecord): string | null {
   const city = profile.city?.trim() || "";
   const state = profile.state?.trim() || "";
