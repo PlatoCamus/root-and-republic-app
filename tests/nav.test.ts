@@ -5,6 +5,7 @@ import {
   BOTTOM_NAV_ITEMS,
   GUIDES_LEGACY_PATH,
   GUIDES_REDIRECT_PATH,
+  isBottomNavActive,
   resolveAppPath,
 } from "../lib/nav";
 
@@ -39,6 +40,14 @@ describe("legacy guides route", () => {
     assert.equal(resolveAppPath("/planner"), "/planner");
     assert.equal(resolveAppPath("/profile"), "/profile");
   });
+
+  it("keeps Home highlighted while reading the Apothecary Guide", () => {
+    assert.equal(isBottomNavActive("/home", "/home"), true);
+    assert.equal(isBottomNavActive("/home", "/apothecary"), true);
+    assert.equal(isBottomNavActive("/home", "/apothecary/fire-cider"), true);
+    assert.equal(isBottomNavActive("/planner", "/apothecary"), false);
+    assert.equal(isBottomNavActive("/planner", "/planner"), true);
+  });
 });
 
 describe("field guides hub", () => {
@@ -54,7 +63,7 @@ describe("field guides hub", () => {
         {
           title: "Apothecary Guide",
           description: "Herbal tinctures, salves, syrups & home pantry remedies",
-          status: "NEXT UP",
+          status: "ACTIVE",
         },
         {
           title: "Off-Grid Build Plans",
@@ -75,5 +84,6 @@ describe("field guides hub", () => {
         },
       ],
     );
+    assert.equal(FIELD_GUIDES[0]?.href, "/apothecary");
   });
 });

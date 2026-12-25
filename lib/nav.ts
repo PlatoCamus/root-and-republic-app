@@ -12,3 +12,10 @@ export function resolveAppPath(path: string): string {
   }
   return path;
 }
+
+export function isBottomNavActive(href: string, pathname: string): boolean {
+  if (href === "/home") {
+    return pathname === "/home" || pathname.startsWith("/apothecary");
+  }
+  return pathname === href;
+}
