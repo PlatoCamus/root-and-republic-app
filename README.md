@@ -1,1 +1,59 @@
-# root-and-republic-app
+# Root & Republic
+
+Mobile-first Progressive Web App for practical self-reliance. V0 covers account creation, homestead profile onboarding, and the Workshop Dark field-module home.
+
+## Stack
+
+- Next.js 15 (App Router, TypeScript)
+- Tailwind CSS
+- PostgreSQL via `pg`
+- Railway-ready Node server (`0.0.0.0` + `$PORT`)
+
+## Local setup
+
+1. Copy environment variables:
+
+```bash
+cp .env.example .env
+```
+
+2. Set `DATABASE_URL` to a local Postgres database and choose a `SESSION_SECRET`.
+
+3. Install dependencies, migrate, and start the dev server:
+
+```bash
+npm install
+npm run db:migrate
+npm run dev
+```
+
+## Scripts
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Local Next.js development server |
+| `npm test` | Unit tests for password hashing, session tokens, and profile validation |
+| `npm run lint` | ESLint |
+| `npm run build` | Production build |
+| `npm start` | Run migrations, then start Next.js on `0.0.0.0:$PORT` |
+| `npm run db:migrate` | Apply idempotent SQL migrations |
+
+## Railway
+
+This app is intended for Railway GitHub auto-deploy.
+
+1. Create a Railway project from this repository.
+2. Add a PostgreSQL plugin so Railway provides `DATABASE_URL`.
+3. Set `SESSION_SECRET` to a long random string.
+4. Use the default Node start command (`npm start`). On boot, `scripts/migrate.mjs` applies any pending files in `migrations/` and records them in `schema_migrations`.
+5. Set the health check path to `/api/health`. The endpoint returns `200 { "ok": true }`.
+
+`SESSION_SECRET` is required in production. Outside production, a development fallback is used when the variable is unset.
+
+## App flows
+
+- `/` — Create Account / Sign In
+- `/onboarding` — Homestead profile capture
+- `/home` — Field modules home
+- `/planner` and `/guides` — Coming-soon previews
+- `/profile` — View/edit profile and sign out
