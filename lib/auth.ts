@@ -1,9 +1,11 @@
 import { cookies } from "next/headers";
-import { SESSION_COOKIE, SESSION_TTL_SECONDS } from "./constants";
+import type { NextResponse } from "next/server";
+import { SESSION_COOKIE } from "./constants";
 import { findUserById, getProfileByUserId, type ProfileRecord } from "./profile";
 import {
+  createSessionToken,
   getSessionSecret,
-  signSessionToken,
+  sessionCookieOptions,
   verifySessionToken,
 } from "./session";
 
@@ -12,19 +14,18 @@ export type SessionUser = {
   email: string;
 };
 
-export function createSessionToken(userId: string): string {
-  const exp = Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS;
-  return signSessionToken({ sub: userId, exp }, getSessionSecret());
-}
+export { createSessionToken, sessionCookieOptions };
 
-export function sessionCookieOptions() {
-  return {
-    httpOnly: true,
-    sameSite: "lax" as const,
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: SESSION_TTL_SECONDS,
-  };
+export function setSessionCookie(
+  response: NextResponse,
+  userId: string,
+  profileComplete: boolean,
+) {
+  response.cookies.set(
+    SESSION_COOKIE,
+    createSessionToken(userId, profileComplete),
+    sessionCookieOptions(profileComplete),
+  );
 }
 
 export async function getSessionUser(): Promise<SessionUser | null> {

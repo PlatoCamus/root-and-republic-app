@@ -2,14 +2,16 @@ import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/AppHeader";
 import { BottomNav } from "@/components/BottomNav";
 import { getSessionProfile } from "@/lib/auth";
+import { redirectForPath, sessionGate } from "@/lib/auth-routes";
 import { profileSummary } from "@/lib/profile";
 
 export default async function GuidesPage() {
   const session = await getSessionProfile();
-  if (!session) {
-    redirect("/");
+  const next = redirectForPath("/guides", sessionGate(session));
+  if (next) {
+    redirect(next);
   }
-  if (!session.profile) {
+  if (!session?.profile) {
     redirect("/onboarding");
   }
 

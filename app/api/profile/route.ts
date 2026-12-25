@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSessionUser } from "@/lib/auth";
+import { getSessionUser, setSessionCookie } from "@/lib/auth";
 import {
   getProfileByUserId,
   serializeProfile,
@@ -42,10 +42,12 @@ export async function PUT(request: Request) {
   }
 
   const profile = await upsertProfile(user.id, parsed.data);
-  return NextResponse.json({
+  const response = NextResponse.json({
     profile: serializeProfile(profile),
     redirect: "/home",
   });
+  setSessionCookie(response, user.id, true);
+  return response;
 }
 
 export async function POST(request: Request) {
