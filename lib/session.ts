@@ -1,8 +1,21 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import {
+  INCOMPLETE_SESSION_TTL_SECONDS,
+  SESSION_TTL_SECONDS,
+} from "./constants";
 
 export type SessionPayload = {
   sub: string;
   exp: number;
+  profileComplete?: boolean;
+};
+
+export type SessionCookieOptions = {
+  httpOnly: true;
+  sameSite: "lax";
+  secure: boolean;
+  path: "/";
+  maxAge?: number;
 };
 
 function encode(value: string): string {
@@ -57,6 +70,12 @@ export function verifySessionToken(
     if (typeof payload.exp !== "number" || payload.exp * 1000 <= nowMs) {
       return null;
     }
+    if (
+      payload.profileComplete !== undefined &&
+      typeof payload.profileComplete !== "boolean"
+    ) {
+      return null;
+    }
     return payload;
   } catch {
     return null;
@@ -72,4 +91,36 @@ export function getSessionSecret(): string {
     return "dev-session-secret-root-and-republic";
   }
   throw new Error("SESSION_SECRET is required in production.");
+}
+
+export function sessionTtlSeconds(profileComplete: boolean): number {
+  return profileComplete
+    ? SESSION_TTL_SECONDS
+    : INCOMPLETE_SESSION_TTL_SECONDS;
+}
+
+export function createSessionToken(
+  userId: string,
+  profileComplete: boolean,
+): string {
+  const exp = Math.floor(Date.now() / 1000) + sessionTtlSeconds(profileComplete);
+  return signSessionToken(
+    { sub: userId, exp, profileComplete },
+    getSessionSecret(),
+  );
+}
+
+export function sessionCookieOptions(
+  profileComplete: boolean,
+): SessionCookieOptions {
+  const options: SessionCookieOptions = {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+  };
+  if (profileComplete) {
+    options.maxAge = SESSION_TTL_SECONDS;
+  }
+  return options;
 }

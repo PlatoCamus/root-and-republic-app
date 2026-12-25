@@ -1,15 +1,18 @@
 import { redirect } from "next/navigation";
 import { BrandLockup } from "@/components/BrandLockup";
 import { ProfileForm } from "@/components/ProfileForm";
+import { SignOutButton } from "@/components/SignOutButton";
 import { getSessionProfile } from "@/lib/auth";
+import { redirectForPath, sessionGate } from "@/lib/auth-routes";
 
 export default async function OnboardingPage() {
   const session = await getSessionProfile();
+  const next = redirectForPath("/onboarding", sessionGate(session));
+  if (next) {
+    redirect(next);
+  }
   if (!session) {
     redirect("/");
-  }
-  if (session.profile) {
-    redirect("/home");
   }
 
   return (
@@ -25,6 +28,10 @@ export default async function OnboardingPage() {
         <div className="mt-5">
           <ProfileForm email={session.user.email} submitLabel="Create Profile" />
         </div>
+        <SignOutButton
+          variant="subtle"
+          label="Sign out / Use a different account"
+        />
       </section>
     </main>
   );

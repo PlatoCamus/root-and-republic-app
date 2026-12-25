@@ -32,7 +32,7 @@ npm run dev
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` | Local Next.js development server |
-| `npm test` | Unit tests for password hashing, session tokens, and profile validation |
+| `npm test` | Unit tests for password hashing, session tokens, cookies, route gating, and profile validation |
 | `npm run lint` | ESLint |
 | `npm run build` | Production build |
 | `npm start` | Run migrations, then start Next.js on `0.0.0.0:$PORT` |
@@ -57,3 +57,5 @@ This app is intended for Railway GitHub auto-deploy.
 - `/home` — Field modules home
 - `/planner` and `/guides` — Coming-soon previews
 - `/profile` — View/edit profile and sign out
+
+Accounts without a saved profile receive a session-only cookie and a 15-minute signed token. Closing the browser or waiting out that window returns the visitor to `/`. After the profile is saved, the app issues the normal 30-day session cookie. `/onboarding` includes a sign-out link so a visitor can switch accounts.

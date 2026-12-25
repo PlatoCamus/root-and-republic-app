@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/AppHeader";
 import { BottomNav } from "@/components/BottomNav";
 import { getSessionProfile } from "@/lib/auth";
+import { redirectForPath, sessionGate } from "@/lib/auth-routes";
 import {
   profileSummary,
   quickStartDetail,
@@ -42,10 +43,11 @@ const MODULES = [
 
 export default async function HomePage() {
   const session = await getSessionProfile();
-  if (!session) {
-    redirect("/");
+  const next = redirectForPath("/home", sessionGate(session));
+  if (next) {
+    redirect(next);
   }
-  if (!session.profile) {
+  if (!session?.profile) {
     redirect("/onboarding");
   }
 

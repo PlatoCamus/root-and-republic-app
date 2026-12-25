@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { createSessionToken, sessionCookieOptions } from "@/lib/auth";
-import { SESSION_COOKIE } from "@/lib/constants";
+import { setSessionCookie } from "@/lib/auth";
 import { hashPassword } from "@/lib/password";
 import { createUser, findUserByEmail } from "@/lib/profile";
 import { validateSignupPayload } from "@/lib/validation";
@@ -31,10 +30,6 @@ export async function POST(request: Request) {
   const passwordHash = await hashPassword(parsed.data.password);
   const user = await createUser(parsed.data.email, passwordHash);
   const response = NextResponse.json({ redirect: "/onboarding" });
-  response.cookies.set(
-    SESSION_COOKIE,
-    createSessionToken(user.id),
-    sessionCookieOptions(),
-  );
+  setSessionCookie(response, user.id, false);
   return response;
 }

@@ -2,14 +2,13 @@ import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/AuthForm";
 import { BrandLockup } from "@/components/BrandLockup";
 import { getSessionProfile } from "@/lib/auth";
+import { redirectForPath, sessionGate } from "@/lib/auth-routes";
 
 export default async function AuthPage() {
   const session = await getSessionProfile();
-  if (session?.profile) {
-    redirect("/home");
-  }
-  if (session?.user) {
-    redirect("/onboarding");
+  const next = redirectForPath("/", sessionGate(session));
+  if (next) {
+    redirect(next);
   }
 
   return (

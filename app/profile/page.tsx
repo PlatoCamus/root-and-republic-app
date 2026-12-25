@@ -4,14 +4,16 @@ import { BottomNav } from "@/components/BottomNav";
 import { ProfileForm } from "@/components/ProfileForm";
 import { SignOutButton } from "@/components/SignOutButton";
 import { getSessionProfile } from "@/lib/auth";
+import { redirectForPath, sessionGate } from "@/lib/auth-routes";
 import { profileSummary, serializeProfile } from "@/lib/profile";
 
 export default async function ProfilePage() {
   const session = await getSessionProfile();
-  if (!session) {
-    redirect("/");
+  const next = redirectForPath("/profile", sessionGate(session));
+  if (next) {
+    redirect(next);
   }
-  if (!session.profile) {
+  if (!session?.profile) {
     redirect("/onboarding");
   }
 
