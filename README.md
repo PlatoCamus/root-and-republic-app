@@ -1,6 +1,6 @@
 # Root & Republic
 
-Mobile-first Progressive Web App for practical self-reliance. V0 covers account creation, contact and marketing profile onboarding, and the Workshop Dark field-module home.
+Mobile-first Progressive Web App for practical self-reliance. V0 covers account creation, contact and marketing profile onboarding, and the Workshop Dark Field Guides home.
 
 ## Stack
 
@@ -32,7 +32,7 @@ npm run dev
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` | Local Next.js development server |
-| `npm test` | Unit tests for password hashing, session tokens, cookies, route gating, and profile validation |
+| `npm test` | Unit tests for password hashing, session tokens, cookies, route gating, profile validation, initials, and navigation |
 | `npm run lint` | ESLint |
 | `npm run build` | Production build |
 | `npm start` | Run migrations, then start Next.js on `0.0.0.0:$PORT` |
@@ -54,8 +54,9 @@ This app is intended for Railway GitHub auto-deploy.
 
 - `/` — Create Account / Sign In
 - `/onboarding` — Contact details and marketing opt-in
-- `/home` — Field modules home
-- `/planner` and `/guides` — Coming-soon previews
-- `/profile` — View/edit profile and sign out
+- `/home` — Field Guides hub
+- `/planner` — Homestead and yard planner preview
+- `/guides` — Redirects to `/home`
+- `/profile` — View/edit profile and sign out, opened from the header avatar
 
 Accounts without a saved profile receive a session-only cookie and a 15-minute signed token. Closing the browser or waiting out that window returns the visitor to `/`. After the profile is saved, the app issues the normal 30-day session cookie. `/onboarding` includes a sign-out link so a visitor can switch accounts.
