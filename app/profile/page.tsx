@@ -21,7 +21,10 @@ export default async function ProfilePage() {
 
   return (
     <div className="min-h-dvh bg-charcoal pb-24">
-      <AppHeader summary={profileSummary(session.profile)} />
+      <AppHeader
+        summary={profileSummary(session.profile)}
+        fullName={session.profile.full_name}
+      />
       <main className="mx-auto w-full max-w-md px-4 py-5">
         <section className="rounded-3xl border border-line bg-slate p-5">
           <h1 className="font-display text-2xl font-semibold uppercase tracking-[0.08em]">

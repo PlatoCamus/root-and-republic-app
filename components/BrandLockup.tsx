@@ -1,31 +1,29 @@
 import Image from "next/image";
+import Link from "next/link";
 
 type BrandLockupProps = {
   compact?: boolean;
+  href?: string;
 };
 
-export function BrandLockup({ compact = false }: BrandLockupProps) {
-  if (compact) {
-    return (
-      <div className="flex items-center gap-3">
-        <Image
-          src="/images/r-icon-dark.png"
-          alt="Root & Republic"
-          width={36}
-          height={40}
-          className="h-9 w-auto"
-          priority
-        />
-        <div>
-          <p className="whitespace-nowrap font-display text-base font-semibold uppercase tracking-[0.08em] text-offwhite">
-            Root & Republic
-          </p>
-        </div>
+export function BrandLockup({ compact = false, href }: BrandLockupProps) {
+  const lockup = compact ? (
+    <div className="flex items-center gap-3">
+      <Image
+        src="/images/r-icon-dark.png"
+        alt="Root & Republic"
+        width={36}
+        height={40}
+        className="h-9 w-auto"
+        priority
+      />
+      <div>
+        <p className="whitespace-nowrap font-display text-base font-semibold uppercase tracking-[0.08em] text-offwhite">
+          Root & Republic
+        </p>
       </div>
-    );
-  }
-
-  return (
+    </div>
+  ) : (
     <div className="flex flex-col items-center text-center">
       <Image
         src="/images/logo-primary-dark.png"
@@ -39,5 +37,15 @@ export function BrandLockup({ compact = false }: BrandLockupProps) {
         Practical Self-Reliance
       </p>
     </div>
+  );
+
+  if (!href) {
+    return lockup;
+  }
+
+  return (
+    <Link href={href} aria-label="Go to home" className="inline-flex min-w-0">
+      {lockup}
+    </Link>
   );
 }

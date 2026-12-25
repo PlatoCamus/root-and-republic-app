@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { FIELD_GUIDES } from "../lib/guides";
+import {
+  BOTTOM_NAV_ITEMS,
+  GUIDES_LEGACY_PATH,
+  GUIDES_REDIRECT_PATH,
+  resolveAppPath,
+} from "../lib/nav";
+
+describe("bottom navigation", () => {
+  it("keeps a two-tab bar for Home and Planner", () => {
+    assert.deepEqual(
+      BOTTOM_NAV_ITEMS.map((item) => item.href),
+      ["/home", "/planner"],
+    );
+    assert.deepEqual(
+      BOTTOM_NAV_ITEMS.map((item) => item.label),
+      ["Home", "Planner"],
+    );
+  });
+
+  it("does not include Guides or Profile in the bottom bar", () => {
+    const hrefs = BOTTOM_NAV_ITEMS.map((item) => item.href);
+    const labels = BOTTOM_NAV_ITEMS.map((item) => item.label);
+    assert.equal(hrefs.includes("/guides"), false);
+    assert.equal(hrefs.includes("/profile"), false);
+    assert.equal(labels.includes("Guides"), false);
+    assert.equal(labels.includes("Profile"), false);
+  });
+});
+
+describe("legacy guides route", () => {
+  it("sends bookmarked /guides URLs to the Home field guides hub", () => {
+    assert.equal(GUIDES_LEGACY_PATH, "/guides");
+    assert.equal(GUIDES_REDIRECT_PATH, "/home");
+    assert.equal(resolveAppPath("/guides"), "/home");
+    assert.equal(resolveAppPath("/home"), "/home");
+    assert.equal(resolveAppPath("/planner"), "/planner");
+    assert.equal(resolveAppPath("/profile"), "/profile");
+  });
+});
+
+describe("field guides hub", () => {
+  it("lists the four home Field Guide cards in order", () => {
+    assert.equal(FIELD_GUIDES.length, 4);
+    assert.deepEqual(
+      FIELD_GUIDES.map((guide) => ({
+        title: guide.title,
+        description: guide.description,
+        status: guide.status,
+      })),
+      [
+        {
+          title: "Apothecary Guide",
+          description: "Herbal tinctures, salves, syrups & home pantry remedies",
+          status: "NEXT UP",
+        },
+        {
+          title: "Off-Grid Build Plans",
+          description: "Blueprints for water, heat, shelter & practical gear",
+          status: "COMING SOON",
+        },
+        {
+          title: "Survival Field Guide",
+          description:
+            "Offline checklists & playbooks for grid-down and emergency situations",
+          status: "COMING SOON",
+        },
+        {
+          title: "Farming Guide",
+          description:
+            "Soil health, seasonal crops, livestock & homestead growing fundamentals",
+          status: "COMING SOON",
+        },
+      ],
+    );
+  });
+});
