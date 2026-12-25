@@ -17,13 +17,13 @@ export default async function OnboardingPage() {
       <BrandLockup />
       <section className="mt-6 rounded-3xl border border-line bg-slate p-5">
         <h1 className="font-display text-2xl font-semibold uppercase tracking-[0.08em] text-offwhite">
-          Set Up Your Homestead Profile
+          Complete Your Profile
         </h1>
         <p className="mt-2 text-sm text-muted">
-          Tailor plans to your land & household.
+          Add your details and choose how you want to hear from Root & Republic.
         </p>
         <div className="mt-5">
-          <ProfileForm submitLabel="Create Profile" />
+          <ProfileForm email={session.user.email} submitLabel="Create Profile" />
         </div>
       </section>
     </main>

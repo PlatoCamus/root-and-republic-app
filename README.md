@@ -1,6 +1,6 @@
 # Root & Republic
 
-Mobile-first Progressive Web App for practical self-reliance. V0 covers account creation, homestead profile onboarding, and the Workshop Dark field-module home.
+Mobile-first Progressive Web App for practical self-reliance. V0 covers account creation, contact and marketing profile onboarding, and the Workshop Dark field-module home.
 
 ## Stack
 
@@ -53,7 +53,7 @@ This app is intended for Railway GitHub auto-deploy.
 ## App flows
 
 - `/` — Create Account / Sign In
-- `/onboarding` — Homestead profile capture
+- `/onboarding` — Contact details and marketing opt-in
 - `/home` — Field modules home
 - `/planner` and `/guides` — Coming-soon previews
 - `/profile` — View/edit profile and sign out

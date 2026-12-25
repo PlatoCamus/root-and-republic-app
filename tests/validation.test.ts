@@ -8,59 +8,120 @@ import {
 
 const validProfile = {
   fullName: "Ed Root",
+  phoneNumber: "910-555-0148",
+  streetAddress: "12 Garden Lane",
+  city: "Leland",
+  state: "nc",
   zipCode: "28451",
-  propertyType: "Suburban Yard",
-  lotSize: "0.5 Acre",
-  householdSize: 4,
-  primaryFocus: ["Yard Planner", "Apothecary"],
-  experienceLevel: "Beginner",
-  marketingOptIn: true,
+  emailMarketingOptIn: true,
+  smsMarketingOptIn: true,
 };
 
 describe("profile payload validation", () => {
-  it("accepts a complete valid profile", () => {
+  it("accepts a complete contact and marketing profile", () => {
     const result = validateProfilePayload(validProfile);
     assert.equal(result.ok, true);
     if (result.ok) {
+      assert.equal(result.data.fullName, "Ed Root");
       assert.equal(result.data.zipCode, "28451");
-      assert.deepEqual(result.data.primaryFocus, ["Yard Planner", "Apothecary"]);
-      assert.equal(result.data.lotSize, "0.5 Acre");
+      assert.equal(result.data.state, "NC");
+      assert.equal(result.data.emailMarketingOptIn, true);
+      assert.equal(result.data.smsMarketingOptIn, true);
     }
   });
 
-  it("allows an empty optional lot size", () => {
-    const result = validateProfilePayload({ ...validProfile, lotSize: "  " });
+  it("allows optional address and phone when SMS marketing is unchecked", () => {
+    const result = validateProfilePayload({
+      fullName: "Ed Root",
+      emailMarketingOptIn: false,
+      smsMarketingOptIn: false,
+    });
     assert.equal(result.ok, true);
     if (result.ok) {
-      assert.equal(result.data.lotSize, null);
+      assert.equal(result.data.phoneNumber, null);
+      assert.equal(result.data.streetAddress, null);
+      assert.equal(result.data.city, null);
+      assert.equal(result.data.state, null);
+      assert.equal(result.data.zipCode, null);
     }
   });
 
-  it("rejects an invalid ZIP, household size, and unknown focus tag", () => {
+  it("requires a real phone number when SMS marketing is opted in", () => {
+    const missing = validateProfilePayload({
+      ...validProfile,
+      phoneNumber: "",
+      smsMarketingOptIn: true,
+    });
+    assert.equal(missing.ok, false);
+    if (!missing.ok) {
+      assert.ok(missing.errors.phoneNumber);
+    }
+
+    const invalid = validateProfilePayload({
+      ...validProfile,
+      phoneNumber: "555",
+      smsMarketingOptIn: true,
+    });
+    assert.equal(invalid.ok, false);
+    if (!invalid.ok) {
+      assert.ok(invalid.errors.phoneNumber);
+    }
+  });
+
+  it("keeps email and SMS marketing opt-ins independent", () => {
+    const emailOnly = validateProfilePayload({
+      fullName: "Ed Root",
+      emailMarketingOptIn: true,
+      smsMarketingOptIn: false,
+    });
+    assert.equal(emailOnly.ok, true);
+    if (emailOnly.ok) {
+      assert.equal(emailOnly.data.emailMarketingOptIn, true);
+      assert.equal(emailOnly.data.smsMarketingOptIn, false);
+    }
+
+    const smsOnly = validateProfilePayload({
+      fullName: "Ed Root",
+      phoneNumber: "(910) 555-0148",
+      emailMarketingOptIn: false,
+      smsMarketingOptIn: true,
+    });
+    assert.equal(smsOnly.ok, true);
+    if (smsOnly.ok) {
+      assert.equal(smsOnly.data.emailMarketingOptIn, false);
+      assert.equal(smsOnly.data.smsMarketingOptIn, true);
+    }
+  });
+
+  it("rejects an invalid ZIP or state when those optional fields are filled", () => {
     const result = validateProfilePayload({
       ...validProfile,
       zipCode: "2845",
-      householdSize: 0,
-      primaryFocus: ["Yard Layout"],
+      state: "North Carolina",
     });
     assert.equal(result.ok, false);
     if (!result.ok) {
       assert.ok(result.errors.zipCode);
-      assert.ok(result.errors.householdSize);
-      assert.ok(result.errors.primaryFocus);
+      assert.ok(result.errors.state);
     }
   });
 
-  it("rejects missing required enums", () => {
+  it("does not require homestead property fields", () => {
     const result = validateProfilePayload({
-      ...validProfile,
-      propertyType: "Condo",
-      experienceLevel: "Expert",
+      fullName: "Ed Root",
+      propertyType: "Suburban Yard",
+      lotSize: "0.5 Acre",
+      householdSize: 4,
+      primaryFocus: ["Yard Planner"],
+      experienceLevel: "Beginner",
     });
-    assert.equal(result.ok, false);
-    if (!result.ok) {
-      assert.ok(result.errors.propertyType);
-      assert.ok(result.errors.experienceLevel);
+    assert.equal(result.ok, true);
+    if (result.ok) {
+      assert.equal("propertyType" in result.data, false);
+      assert.equal("lotSize" in result.data, false);
+      assert.equal("householdSize" in result.data, false);
+      assert.equal("primaryFocus" in result.data, false);
+      assert.equal("experienceLevel" in result.data, false);
     }
   });
 });
