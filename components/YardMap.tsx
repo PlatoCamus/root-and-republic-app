@@ -259,7 +259,7 @@ export function YardMap({
   return (
     <div
       ref={containerRef}
-      className="yard-map h-80 w-full overflow-hidden rounded-2xl border border-line"
+      className="yard-map h-72 w-full overflow-hidden rounded-2xl border border-line"
     />
   );
 }

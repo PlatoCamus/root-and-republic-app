@@ -17,7 +17,7 @@ export default async function PlannerPage() {
   }
 
   return (
-    <div className="min-h-dvh bg-charcoal pb-24">
+    <div className="min-h-dvh bg-charcoal pb-32">
       <AppHeader
         summary={profileSummary(session.profile)}
         fullName={session.profile.full_name}

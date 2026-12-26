@@ -2,6 +2,7 @@
 
 import {
   PointerEvent as ReactPointerEvent,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -113,11 +114,13 @@ export function YardBlueprint({
 }: YardBlueprintProps) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const dragRef = useRef<DragState | null>(null);
+  const [scaleBarPx, setScaleBarPx] = useState(48);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [customLabel, setCustomLabel] = useState("Custom");
   const [customWidth, setCustomWidth] = useState("4");
   const [customLength, setCustomLength] = useState("4");
   const [showCustom, setShowCustom] = useState(false);
+  const [zoom, setZoom] = useState(1);
 
   const projection = useMemo(
     () => projectPolygonsToLocalFeet(points, exclusions),
@@ -135,7 +138,25 @@ export function YardBlueprint({
   const heightFt = Math.max(projection.heightFt, 1);
   const viewWidth = widthFt + PAD_FT * 2;
   const viewHeight = heightFt + PAD_FT * 2;
-  const barFeet = scaleBarFeet(widthFt);
+  const visibleWidth = viewWidth / zoom;
+  const visibleHeight = viewHeight / zoom;
+  const viewX = (viewWidth - visibleWidth) / 2;
+  const viewY = (viewHeight - visibleHeight) / 2;
+  const barFeet = scaleBarFeet(widthFt / zoom);
+
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg || visibleWidth <= 0) {
+      return;
+    }
+    const update = () => {
+      setScaleBarPx(Math.max(28, (barFeet / visibleWidth) * svg.clientWidth));
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(svg);
+    return () => observer.disconnect();
+  }, [barFeet, visibleWidth]);
 
   function updateElement(id: string, patch: Partial<YardElement>) {
     onChangeElements(
@@ -263,23 +284,21 @@ export function YardBlueprint({
   return (
     <div className="space-y-4">
       <section className="rounded-3xl border border-line bg-slate p-5">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="font-display text-xs uppercase tracking-[0.18em] text-brass">
-              Yard Canvas
-            </p>
-            <h1 className="mt-2 font-display text-2xl font-semibold uppercase tracking-[0.08em]">
-              2D Yard Blueprint
-            </h1>
-          </div>
-          <button
-            type="button"
-            onClick={onEditBoundaries}
-            className="min-h-11 shrink-0 rounded-xl border border-brass px-3 font-display text-[11px] uppercase tracking-[0.12em] text-brass"
-          >
-            Edit Map Boundaries
-          </button>
+        <div>
+          <p className="font-display text-xs uppercase tracking-[0.18em] text-brass">
+            Yard Canvas
+          </p>
+          <h1 className="mt-2 font-display text-2xl font-semibold uppercase tracking-[0.08em]">
+            2D Yard Blueprint
+          </h1>
         </div>
+        <button
+          type="button"
+          onClick={onEditBoundaries}
+          className="mt-4 min-h-11 w-full rounded-xl border border-brass px-3 font-display text-xs uppercase tracking-[0.12em] text-brass"
+        >
+          Edit Map Boundaries
+        </button>
         <p className="mt-3 text-sm leading-6 text-muted">
           Place true-to-scale beds and fixtures on the usable yard. Drag items
           with a finger or mouse, then save the layout.
@@ -295,7 +314,24 @@ export function YardBlueprint({
           >
             + Add to Yard
           </button>
-          <p className="text-xs text-muted">North is up</p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setZoom((value) => Math.max(1, value - 0.5))}
+              className="min-h-11 min-w-11 rounded-xl border border-line font-display text-sm text-offwhite"
+              aria-label="Zoom out"
+            >
+              −
+            </button>
+            <button
+              type="button"
+              onClick={() => setZoom((value) => Math.min(4, value + 0.5))}
+              className="min-h-11 min-w-11 rounded-xl border border-line font-display text-sm text-offwhite"
+              aria-label="Zoom in"
+            >
+              +
+            </button>
+          </div>
         </div>
 
         {paletteOpen ? (
@@ -383,10 +419,11 @@ export function YardBlueprint({
           </div>
         ) : null}
 
+        <div className="relative">
         <svg
           ref={svgRef}
-          viewBox={`0 0 ${viewWidth} ${viewHeight}`}
-          className="yard-blueprint h-[22rem] w-full touch-none rounded-2xl border border-line"
+          viewBox={`${viewX} ${viewY} ${visibleWidth} ${visibleHeight}`}
+          className="yard-blueprint h-[24rem] w-full touch-none rounded-2xl border border-line"
           role="img"
           aria-label="True-to-scale yard blueprint"
           onPointerDown={() => onSelect(null)}
@@ -447,6 +484,7 @@ export function YardBlueprint({
                 dominantBaseline="middle"
                 fill="#f6f8f2"
                 fontSize="3.2"
+                pointerEvents="none"
               >
                 {formatFeet(localDistanceFeet(point, next))}
               </text>
@@ -473,6 +511,7 @@ export function YardBlueprint({
                   dominantBaseline="middle"
                   fill="#f6f8f2"
                   fontSize="3.4"
+                  pointerEvents="none"
                 >
                   {zone.label}
                 </text>
@@ -486,6 +525,10 @@ export function YardBlueprint({
               heightFt,
             );
             const selectedElement = element.id === selectedId;
+            const hitPad = Math.max(
+              0,
+              (14 - Math.min(footprint.widthFt, footprint.lengthFt)) / 2,
+            );
             return (
               <g
                 key={element.id}
@@ -497,6 +540,13 @@ export function YardBlueprint({
                 style={{ touchAction: "none", cursor: "grab" }}
               >
                 <rect
+                  x={-hitPad}
+                  y={-hitPad}
+                  width={footprint.widthFt + hitPad * 2}
+                  height={footprint.lengthFt + hitPad * 2}
+                  fill="transparent"
+                />
+                <rect
                   width={footprint.widthFt}
                   height={footprint.lengthFt}
                   rx="0.4"
@@ -505,54 +555,34 @@ export function YardBlueprint({
                   stroke={selectedElement ? "#f6f8f2" : "#c48a3a"}
                   strokeWidth={selectedElement ? 0.55 : 0.35}
                 />
-                <text
-                  x={footprint.widthFt / 2}
-                  y={footprint.lengthFt / 2}
-                  textAnchor="middle"
-                  dominantBaseline="middle"
-                  fill="#171614"
-                  fontSize="2.8"
-                >
-                  {element.label}
-                </text>
+                {Math.min(footprint.widthFt, footprint.lengthFt) >= 6 ? (
+                  <text
+                    x={footprint.widthFt / 2}
+                    y={footprint.lengthFt / 2}
+                    textAnchor="middle"
+                    dominantBaseline="middle"
+                    fill="#171614"
+                    fontSize="2.8"
+                    pointerEvents="none"
+                  >
+                    {element.label}
+                  </text>
+                ) : null}
               </g>
             );
           })}
-          <g transform={`translate(${viewWidth - 8} 8)`}>
-            <polygon points="0,-5 2.2,3 -2.2,3" fill="#c48a3a" />
-            <text
-              x="0"
-              y="8"
-              textAnchor="middle"
-              fill="#f6f8f2"
-              fontSize="3.2"
-            >
-              N
-            </text>
-          </g>
-          <g transform={`translate(${PAD_FT} ${viewHeight - 4})`}>
-            <line
-              x1="0"
-              y1="0"
-              x2={barFeet}
-              y2="0"
-              stroke="#f6f8f2"
-              strokeWidth="0.45"
-            />
-            <line x1="0" y1="-1.2" x2="0" y2="1.2" stroke="#f6f8f2" strokeWidth="0.45" />
-            <line
-              x1={barFeet}
-              y1="-1.2"
-              x2={barFeet}
-              y2="1.2"
-              stroke="#f6f8f2"
-              strokeWidth="0.45"
-            />
-            <text x={barFeet / 2} y="-2" textAnchor="middle" fill="#f6f8f2" fontSize="2.8">
-              {barFeet} ft
-            </text>
-          </g>
         </svg>
+          <div className="pointer-events-none absolute right-3 top-3 text-center">
+            <div className="mx-auto h-0 w-0 border-x-[6px] border-b-[10px] border-x-transparent border-b-brass" />
+            <p className="mt-1 font-display text-[10px] uppercase tracking-[0.16em] text-offwhite">
+              N
+            </p>
+          </div>
+          <div className="pointer-events-none absolute bottom-3 left-3">
+            <div className="h-0.5 bg-offwhite" style={{ width: `${scaleBarPx}px` }} />
+            <p className="mt-1 text-[10px] text-offwhite">{barFeet} ft</p>
+          </div>
+        </div>
       </section>
 
       {selected ? (
