@@ -93,6 +93,45 @@ select {
   touch-action: none;
 }
 
+.yard-rotate-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 2.5rem;
+  background: transparent;
+  accent-color: #c48a3a;
+}
+
+.yard-rotate-slider::-webkit-slider-runnable-track {
+  height: 0.45rem;
+  border-radius: 999px;
+  background: #3e3d36;
+}
+
+.yard-rotate-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 1.7rem;
+  height: 1.7rem;
+  margin-top: -0.62rem;
+  border-radius: 999px;
+  background: #c48a3a;
+  border: 2px solid #f6f8f2;
+}
+
+.yard-rotate-slider::-moz-range-track {
+  height: 0.45rem;
+  border-radius: 999px;
+  background: #3e3d36;
+}
+
+.yard-rotate-slider::-moz-range-thumb {
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 999px;
+  background: #c48a3a;
+  border: 2px solid #f6f8f2;
+}
+
 .yard-edge-label {
   background: transparent;
   border: 0;
