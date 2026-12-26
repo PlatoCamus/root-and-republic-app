@@ -233,3 +233,135 @@ export function svgPointToLocalFeet(
   );
   return svgToLocalFeet(unrotated, heightFt, padFt);
 }
+
+export type SvgViewBox = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
+export type Bounds2 = {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+};
+
+export function boundsOfPoints(points: Point2[]): Bounds2 | null {
+  if (points.length === 0) {
+    return null;
+  }
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const point of points) {
+    minX = Math.min(minX, point.x);
+    minY = Math.min(minY, point.y);
+    maxX = Math.max(maxX, point.x);
+    maxY = Math.max(maxY, point.y);
+  }
+  return { minX, minY, maxX, maxY };
+}
+
+export function rotatedBounds(
+  points: Point2[],
+  origin: Point2,
+  degreesClockwise: number,
+): Bounds2 | null {
+  return boundsOfPoints(
+    points.map((point) => rotatePoint(point, origin, degreesClockwise)),
+  );
+}
+
+/** Tight padding so a fitted yard still clears edge labels after rotation. */
+export function fitPaddingFt(widthFt: number, heightFt: number): number {
+  const span = Math.max(widthFt, heightFt, 1);
+  return Math.max(7, Math.min(14, span * 0.09));
+}
+
+export function fitViewBoxToBounds(options: {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+  pad: number;
+  containerWidth?: number;
+  containerHeight?: number;
+  zoom?: number;
+}): SvgViewBox {
+  const zoom = Math.max(options.zoom ?? 1, 0.25);
+  const pad = Math.max(0, options.pad);
+  let width = Math.max(1, options.maxX - options.minX) + pad * 2;
+  let height = Math.max(1, options.maxY - options.minY) + pad * 2;
+  const cx = (options.minX + options.maxX) / 2;
+  const cy = (options.minY + options.maxY) / 2;
+
+  const containerWidth = options.containerWidth ?? 0;
+  const containerHeight = options.containerHeight ?? 0;
+  if (containerWidth > 0 && containerHeight > 0) {
+    const containerAspect = containerWidth / containerHeight;
+    const boxAspect = width / height;
+    if (boxAspect > containerAspect) {
+      height = width / containerAspect;
+    } else {
+      width = height * containerAspect;
+    }
+  }
+
+  width /= zoom;
+  height /= zoom;
+  return {
+    x: cx - width / 2,
+    y: cy - height / 2,
+    width,
+    height,
+  };
+}
+
+export function fitRotatedYardViewBox(options: {
+  points: Point2[];
+  origin: Point2;
+  rotationDeg: number;
+  pad: number;
+  containerWidth?: number;
+  containerHeight?: number;
+  zoom?: number;
+  fallback?: Bounds2;
+}): SvgViewBox {
+  const bounds =
+    rotatedBounds(options.points, options.origin, options.rotationDeg) ??
+    options.fallback ?? { minX: 0, minY: 0, maxX: 1, maxY: 1 };
+  return fitViewBoxToBounds({
+    ...bounds,
+    pad: options.pad,
+    containerWidth: options.containerWidth,
+    containerHeight: options.containerHeight,
+    zoom: options.zoom,
+  });
+}
+
+export function rotationTargetName(
+  selectedLabel: string | null | undefined,
+): string {
+  const trimmed = selectedLabel?.trim();
+  return trimmed ? trimmed.toUpperCase() : "WHOLE YARD";
+}
+
+export function formatRotationControlLabel(
+  selectedLabel: string | null | undefined,
+  degrees: number,
+): string {
+  return `ROTATE · ${rotationTargetName(selectedLabel)} · ${Math.round(normalizeDegrees(degrees))}°`;
+}
+
+export function activeRotationDegrees(
+  selectedRotationDeg: number | null | undefined,
+  canvasRotationDeg: number,
+): number {
+  if (selectedRotationDeg == null || !Number.isFinite(selectedRotationDeg)) {
+    return normalizeDegrees(canvasRotationDeg);
+  }
+  return normalizeDegrees(selectedRotationDeg);
+}

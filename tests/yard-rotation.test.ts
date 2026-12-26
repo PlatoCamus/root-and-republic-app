@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { plannedSpaceSqFt, type YardElement } from "../lib/yard-model";
 import {
+  activeRotationDegrees,
   elementAreaSqFt,
+  fitPaddingFt,
+  fitRotatedYardViewBox,
+  formatRotationControlLabel,
   inverseRotateDelta,
   inverseRotatePoint,
   legacyAabbOriginToUnrotated,
@@ -87,5 +91,108 @@ describe("free-angle rotation math", () => {
     const converted = legacyAabbOriginToUnrotated(10, 12, 4, 8);
     assert.equal(converted.xFt, 12);
     assert.equal(converted.yFt, 10);
+  });
+});
+
+describe("canvas fit and rotation target helpers", () => {
+  const yard = [
+    { x: 10, y: 10 },
+    { x: 110, y: 10 },
+    { x: 110, y: 60 },
+    { x: 10, y: 60 },
+  ];
+  const origin = { x: 60, y: 35 };
+
+  it("labels the unified slider for the whole yard or the selected block", () => {
+    assert.equal(
+      formatRotationControlLabel(null, 20),
+      "ROTATE · WHOLE YARD · 20°",
+    );
+    assert.equal(
+      formatRotationControlLabel("Chicken Coop", 45),
+      "ROTATE · CHICKEN COOP · 45°",
+    );
+    assert.equal(activeRotationDegrees(null, 20), 20);
+    assert.equal(activeRotationDegrees(45, 20), 45);
+    assert.equal(activeRotationDegrees(undefined, 370), 10);
+  });
+
+  it("fits an unrotated yard polygon tightly inside the viewBox", () => {
+    const pad = fitPaddingFt(100, 50);
+    const box = fitRotatedYardViewBox({
+      points: yard,
+      origin,
+      rotationDeg: 0,
+      pad,
+      containerWidth: 390,
+      containerHeight: 520,
+      zoom: 1,
+    });
+
+    for (const point of yard) {
+      assert.ok(point.x >= box.x && point.x <= box.x + box.width, `x ${point.x} outside viewBox`);
+      assert.ok(point.y >= box.y && point.y <= box.y + box.height, `y ${point.y} outside viewBox`);
+    }
+    const tight = fitRotatedYardViewBox({
+      points: yard,
+      origin,
+      rotationDeg: 0,
+      pad,
+      zoom: 1,
+    });
+    assert.ok(Math.abs(tight.width - (100 + pad * 2)) < 1e-6);
+    assert.ok(Math.abs(tight.height - (50 + pad * 2)) < 1e-6);
+    assert.ok(Math.abs(box.width / box.height - 390 / 520) < 1e-6);
+  });
+
+  it("keeps rotated yard corners inside the fitted viewBox", () => {
+    const pad = 4;
+    const box = fitRotatedYardViewBox({
+      points: yard,
+      origin,
+      rotationDeg: 45,
+      pad,
+      containerWidth: 390,
+      containerHeight: 520,
+      zoom: 1,
+    });
+
+    for (const point of yard) {
+      const rotated = rotatePoint(point, origin, 45);
+      assert.ok(
+        rotated.x >= box.x && rotated.x <= box.x + box.width,
+        `rotated x ${rotated.x} outside viewBox`,
+      );
+      assert.ok(
+        rotated.y >= box.y && rotated.y <= box.y + box.height,
+        `rotated y ${rotated.y} outside viewBox`,
+      );
+    }
+  });
+
+  it("zooms by shrinking the fitted viewBox around the same center", () => {
+    const base = fitRotatedYardViewBox({
+      points: yard,
+      origin,
+      rotationDeg: 20,
+      pad: 4,
+      containerWidth: 390,
+      containerHeight: 520,
+      zoom: 1,
+    });
+    const zoomed = fitRotatedYardViewBox({
+      points: yard,
+      origin,
+      rotationDeg: 20,
+      pad: 4,
+      containerWidth: 390,
+      containerHeight: 520,
+      zoom: 2,
+    });
+    assert.ok(Math.abs(zoomed.width - base.width / 2) < 1e-6);
+    assert.ok(Math.abs(zoomed.height - base.height / 2) < 1e-6);
+    const baseCx = base.x + base.width / 2;
+    const zoomCx = zoomed.x + zoomed.width / 2;
+    assert.ok(Math.abs(baseCx - zoomCx) < 1e-6);
   });
 });

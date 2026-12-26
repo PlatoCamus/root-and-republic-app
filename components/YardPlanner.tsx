@@ -317,7 +317,7 @@ export function YardPlanner({ defaultAddress }: YardPlannerProps) {
 
   if (!loaded) {
     return (
-      <div className="flex h-80 items-center justify-center rounded-2xl border border-line bg-recessed text-sm text-muted">
+      <div className="mx-4 mt-5 flex h-80 items-center justify-center rounded-2xl border border-line bg-recessed text-sm text-muted">
         Loading yard…
       </div>
     );
@@ -325,7 +325,7 @@ export function YardPlanner({ defaultAddress }: YardPlannerProps) {
 
   if (view === "canvas" && points.length >= 3) {
     return (
-      <div className="space-y-4">
+      <div className="flex h-[calc(100dvh-8.85rem-env(safe-area-inset-bottom))] min-h-[30rem] flex-col overflow-hidden">
         <YardBlueprint
           points={points}
           exclusions={exclusions}
@@ -345,7 +345,7 @@ export function YardPlanner({ defaultAddress }: YardPlannerProps) {
             setError("");
           }}
         />
-        {error ? <p className="text-sm text-brass">{error}</p> : null}
+        {error ? <p className="px-2 py-1 text-sm text-brass">{error}</p> : null}
       </div>
     );
   }
@@ -354,7 +354,7 @@ export function YardPlanner({ defaultAddress }: YardPlannerProps) {
   const tracingExclusion = traceMode === "exclude" && activeExclusion;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 px-4 py-5">
       <section className="rounded-3xl border border-line bg-slate p-5">
         <p className="font-display text-xs uppercase tracking-[0.18em] text-brass">
           Map Trace
