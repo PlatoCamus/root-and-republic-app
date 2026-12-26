@@ -148,3 +148,155 @@ export function offsetFeet(
     lng: origin.lng + eastMeters / metersPerDegLng,
   };
 }
+
+export type LocalPoint = {
+  x: number;
+  y: number;
+};
+
+export type ExclusionLike = {
+  points: LatLng[];
+};
+
+export type ExclusionSummary = {
+  totalLotSqFt: number;
+  excludedSqFt: number;
+  usableSqFt: number;
+  totalLotAcres: number;
+  excludedAcres: number;
+  usableAcres: number;
+};
+
+export type ProjectedExclusion<T extends ExclusionLike = ExclusionLike> = T & {
+  localPoints: LocalPoint[];
+};
+
+export type LocalFeetProjection<T extends ExclusionLike = ExclusionLike> = {
+  origin: LatLng;
+  widthFt: number;
+  heightFt: number;
+  outer: LocalPoint[];
+  exclusions: Array<ProjectedExclusion<T>>;
+};
+
+function validExclusionPolygons(exclusions: ExclusionLike[]): ExclusionLike[] {
+  return exclusions.filter((zone) => Array.isArray(zone.points) && zone.points.length >= 3);
+}
+
+export function computeExclusionSummary(
+  outerPoints: LatLng[],
+  exclusions: ExclusionLike[],
+): ExclusionSummary {
+  const totalLotSqFt = polygonAreaSqFeet(outerPoints);
+  const excludedSqFt = validExclusionPolygons(exclusions).reduce(
+    (sum, zone) => sum + polygonAreaSqFeet(zone.points),
+    0,
+  );
+  const usableSqFt = Math.max(0, totalLotSqFt - excludedSqFt);
+  return {
+    totalLotSqFt,
+    excludedSqFt,
+    usableSqFt,
+    totalLotAcres: sqFeetToAcres(totalLotSqFt),
+    excludedAcres: sqFeetToAcres(excludedSqFt),
+    usableAcres: sqFeetToAcres(usableSqFt),
+  };
+}
+
+function collectProjectionPoints(
+  outerPoints: LatLng[],
+  exclusions: ExclusionLike[],
+): LatLng[] {
+  const points = [...outerPoints];
+  for (const zone of exclusions) {
+    if (Array.isArray(zone.points)) {
+      points.push(...zone.points);
+    }
+  }
+  return points;
+}
+
+export function projectLatLngToLocalFeet(
+  point: LatLng,
+  origin: LatLng,
+  referenceLat: number,
+): LocalPoint {
+  const metersPerDegLat = toRadians(1) * EARTH_RADIUS_M;
+  const metersPerDegLng =
+    metersPerDegLat * Math.cos(toRadians(referenceLat)) || metersPerDegLat;
+  return {
+    x: (point.lng - origin.lng) * metersPerDegLng * METERS_TO_FEET,
+    y: (point.lat - origin.lat) * metersPerDegLat * METERS_TO_FEET,
+  };
+}
+
+export function projectPolygonsToLocalFeet<T extends ExclusionLike>(
+  outerPoints: LatLng[],
+  exclusions: T[] = [],
+): LocalFeetProjection<T> {
+  const allPoints = collectProjectionPoints(outerPoints, exclusions);
+  if (allPoints.length === 0) {
+    return {
+      origin: { lat: 0, lng: 0 },
+      widthFt: 0,
+      heightFt: 0,
+      outer: [],
+      exclusions: exclusions.map((zone) => ({ ...zone, localPoints: [] })),
+    };
+  }
+
+  const minLat = Math.min(...allPoints.map((point) => point.lat));
+  const minLng = Math.min(...allPoints.map((point) => point.lng));
+  const maxLat = Math.max(...allPoints.map((point) => point.lat));
+  const maxLng = Math.max(...allPoints.map((point) => point.lng));
+  const origin = { lat: minLat, lng: minLng };
+  const referenceLat = (minLat + maxLat) / 2;
+
+  const outer = outerPoints.map((point) =>
+    projectLatLngToLocalFeet(point, origin, referenceLat),
+  );
+  const projectedExclusions = exclusions.map((zone) => ({
+    ...zone,
+    localPoints: zone.points.map((point) =>
+      projectLatLngToLocalFeet(point, origin, referenceLat),
+    ),
+  }));
+
+  const southwest = projectLatLngToLocalFeet(origin, origin, referenceLat);
+  const northeast = projectLatLngToLocalFeet(
+    { lat: maxLat, lng: maxLng },
+    origin,
+    referenceLat,
+  );
+
+  return {
+    origin,
+    widthFt: Math.max(0, northeast.x - southwest.x),
+    heightFt: Math.max(0, northeast.y - southwest.y),
+    outer,
+    exclusions: projectedExclusions,
+  };
+}
+
+export function localDistanceFeet(a: LocalPoint, b: LocalPoint): number {
+  return Math.hypot(b.x - a.x, b.y - a.y);
+}
+
+export function localPolygonCentroid(points: LocalPoint[]): LocalPoint {
+  if (points.length === 0) {
+    return { x: 0, y: 0 };
+  }
+  const total = points.reduce(
+    (sum, point) => ({ x: sum.x + point.x, y: sum.y + point.y }),
+    { x: 0, y: 0 },
+  );
+  return {
+    x: total.x / points.length,
+    y: total.y / points.length,
+  };
+}
+
+export function formatSqFt(squareFeet: number): string {
+  const rounded = Math.max(0, Math.round(squareFeet));
+  return `${rounded.toLocaleString("en-US")} sq ft`;
+}
