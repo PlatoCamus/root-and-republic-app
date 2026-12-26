@@ -11,6 +11,7 @@
   --color-olive: #636b58;
   --color-olive-hover: #727b65;
   --color-brass: #c48a3a;
+  --color-rust: #9e472a;
   --font-display: var(--font-oswald), "Oswald", sans-serif;
   --font-body: var(--font-source-sans), "Source Sans 3", sans-serif;
 }
@@ -80,6 +81,16 @@ select {
   background: #c48a3a;
   border: 2px solid #636b58;
   box-shadow: 0 0 0 2px rgba(30, 29, 26, 0.7);
+}
+
+.yard-pin-dot-rust {
+  background: #9e472a;
+  border-color: #c48a3a;
+}
+
+.yard-blueprint {
+  background: #171614;
+  touch-action: none;
 }
 
 .yard-edge-label {
