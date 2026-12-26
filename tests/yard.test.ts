@@ -35,7 +35,9 @@ const raisedBed = {
   yFt: 10,
   widthFt: 4,
   lengthFt: 8,
-  rotationDeg: 0 as const,
+  rotationDeg: 0,
+  crop: "none" as const,
+  layoutVersion: 2 as const,
 };
 
 describe("yard payload validation", () => {
@@ -95,9 +97,43 @@ describe("yard payload validation", () => {
 
     const badRotation = validateYardPayload({
       points: outerPoints,
-      elements: [{ ...raisedBed, rotationDeg: 45 }],
+      elements: [{ ...raisedBed, rotationDeg: "spin" }],
     });
     assert.equal(badRotation.ok, false);
+
+    const freeRotation = validateYardPayload({
+      points: outerPoints,
+      elements: [{ ...raisedBed, rotationDeg: 45 }],
+    });
+    assert.equal(freeRotation.ok, true);
+    if (freeRotation.ok) {
+      assert.equal(freeRotation.data.elements[0].rotationDeg, 45);
+    }
+  });
+
+  it("defaults omitted canvas rotation and keeps saved 0/90 layouts compatible", () => {
+    const omitted = validateYardPayload({
+      points: outerPoints,
+      elements: [
+        {
+          id: "el-bed",
+          label: "Raised Bed",
+          kind: "raised_bed",
+          xFt: 8,
+          yFt: 10,
+          widthFt: 4,
+          lengthFt: 8,
+          rotationDeg: 90,
+        },
+      ],
+    });
+    assert.equal(omitted.ok, true);
+    if (omitted.ok) {
+      assert.equal(omitted.data.canvasRotationDeg, 0);
+      assert.equal(omitted.data.elements[0].rotationDeg, 90);
+      assert.equal(omitted.data.elements[0].crop, "none");
+      assert.equal(omitted.data.elements[0].layoutVersion, 2);
+    }
   });
 });
 
@@ -113,6 +149,7 @@ describe("yard serialization", () => {
       points_json: outerPoints,
       exclusions_json: [houseExclusion],
       elements_json: [raisedBed],
+      canvas_rotation_deg: 0,
       area_sq_ft: 1200,
       perimeter_ft: 140,
       updated_at: new Date("2026-12-26T00:00:00.000Z"),
@@ -124,6 +161,7 @@ describe("yard serialization", () => {
     assert.ok(payload.excludedSqFt > 0);
     assert.ok(payload.usableSqFt >= 0);
     assert.equal(payload.updatedAt, "2026-12-26T00:00:00.000Z");
+    assert.equal(payload.canvasRotationDeg, 0);
   });
 
   it("treats missing stored JSON as empty exclusion and element lists", () => {

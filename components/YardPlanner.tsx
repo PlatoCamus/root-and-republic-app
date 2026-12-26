@@ -55,6 +55,7 @@ export function YardPlanner({ defaultAddress }: YardPlannerProps) {
   const [points, setPoints] = useState<LatLng[]>([]);
   const [exclusions, setExclusions] = useState<YardExclusion[]>([]);
   const [elements, setElements] = useState<YardElement[]>([]);
+  const [canvasRotationDeg, setCanvasRotationDeg] = useState(0);
   const [view, setView] = useState<"map" | "canvas">("map");
   const [traceMode, setTraceMode] = useState<YardTraceMode>("outer");
   const [excludeKind, setExcludeKind] = useState<ExclusionKind>("house");
@@ -97,6 +98,7 @@ export function YardPlanner({ defaultAddress }: YardPlannerProps) {
           setPoints(payload.yard.points);
           setExclusions(payload.yard.exclusions ?? []);
           setElements(payload.yard.elements ?? []);
+          setCanvasRotationDeg(payload.yard.canvasRotationDeg ?? 0);
           if (payload.yard.address) {
             setAddress(payload.yard.address);
           }
@@ -220,6 +222,7 @@ export function YardPlanner({ defaultAddress }: YardPlannerProps) {
           points,
           exclusions,
           elements,
+          canvasRotationDeg,
         }),
       });
       const payload = (await response.json()) as {
@@ -233,6 +236,7 @@ export function YardPlanner({ defaultAddress }: YardPlannerProps) {
       setPoints(payload.yard.points);
       setExclusions(payload.yard.exclusions);
       setElements(payload.yard.elements);
+      setCanvasRotationDeg(payload.yard.canvasRotationDeg ?? 0);
       if (nextView) {
         setView(nextView);
       }
@@ -326,11 +330,13 @@ export function YardPlanner({ defaultAddress }: YardPlannerProps) {
           points={points}
           exclusions={exclusions}
           elements={elements}
+          canvasRotationDeg={canvasRotationDeg}
           selectedId={selectedId}
           saving={saving}
           savedMessage={status === "Layout saved." ? status : ""}
           onSelect={setSelectedId}
           onChangeElements={setElements}
+          onChangeCanvasRotation={setCanvasRotationDeg}
           onSave={() => void saveLayout()}
           onEditBoundaries={() => {
             setView("map");

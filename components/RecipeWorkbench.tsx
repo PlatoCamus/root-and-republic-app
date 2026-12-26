@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   BASE_DURATION_MONTHS,
   BASE_FAMILY_SIZE,
@@ -9,12 +9,12 @@ import {
   EDUCATIONAL_DISCLAIMER,
   FAMILY_SIZE_MAX,
   FAMILY_SIZE_MIN,
-  formatShoppingList,
   scaleRecipeIngredients,
   scaleYield,
   type ApothecaryRecipe,
   type DurationMonths,
 } from "@/lib/apothecary";
+import type { ShoppingListPayload } from "@/lib/shopping-store";
 
 type RecipeWorkbenchProps = {
   recipe: ApothecaryRecipe;
@@ -23,9 +23,11 @@ type RecipeWorkbenchProps = {
 export function RecipeWorkbench({ recipe }: RecipeWorkbenchProps) {
   const [familySize, setFamilySize] = useState(BASE_FAMILY_SIZE);
   const [duration, setDuration] = useState<DurationMonths>(BASE_DURATION_MONTHS);
-  const [listOpen, setListOpen] = useState(false);
-  const [checked, setChecked] = useState<Record<string, boolean>>({});
-  const [copied, setCopied] = useState(false);
+  const [added, setAdded] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [addError, setAddError] = useState("");
+  const [itemCount, setItemCount] = useState(0);
+  const [recipeCount, setRecipeCount] = useState(0);
 
   const ingredients = useMemo(
     () => scaleRecipeIngredients(recipe, familySize, duration),
@@ -36,13 +38,56 @@ export function RecipeWorkbench({ recipe }: RecipeWorkbenchProps) {
     [recipe, familySize, duration],
   );
 
-  async function copyList() {
-    const text = formatShoppingList(recipe, familySize, duration);
+  useEffect(() => {
+    let cancelled = false;
+    async function loadCounts() {
+      try {
+        const response = await fetch("/api/apothecary/shopping-list");
+        const payload = (await response.json()) as {
+          shoppingList?: ShoppingListPayload;
+        };
+        if (!cancelled && payload.shoppingList) {
+          setItemCount(payload.shoppingList.itemCount);
+          setRecipeCount(payload.shoppingList.recipeCount);
+        }
+      } catch {
+        // Badge counts stay at zero if the list cannot load.
+      }
+    }
+    void loadCounts();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function addToShoppingList() {
+    setAdding(true);
+    setAddError("");
     try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
+      const response = await fetch("/api/apothecary/shopping-list", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          recipeSlug: recipe.slug,
+          familySize,
+          months: duration,
+        }),
+      });
+      const payload = (await response.json()) as {
+        shoppingList?: ShoppingListPayload;
+        error?: string;
+      };
+      if (!response.ok || !payload.shoppingList) {
+        setAddError(payload.error || "Could not add this recipe.");
+        return;
+      }
+      setAdded(true);
+      setItemCount(payload.shoppingList.itemCount);
+      setRecipeCount(payload.shoppingList.recipeCount);
     } catch {
-      setCopied(false);
+      setAddError("Could not add this recipe.");
+    } finally {
+      setAdding(false);
     }
   }
 
@@ -135,17 +180,38 @@ export function RecipeWorkbench({ recipe }: RecipeWorkbenchProps) {
           <h2 className="font-display text-sm uppercase tracking-[0.16em] text-muted">
             Ingredients
           </h2>
-          <button
-            type="button"
-            onClick={() => {
-              setListOpen(true);
-              setCopied(false);
-            }}
-            className="min-h-11 rounded-xl bg-olive px-3 font-display text-xs uppercase tracking-[0.12em] text-offwhite hover:bg-olive-hover"
+          <Link
+            href="/apothecary/shopping-list"
+            className="relative inline-flex min-h-11 items-center rounded-xl border border-line px-3 font-display text-xs uppercase tracking-[0.12em] text-offwhite"
           >
-            Shopping List
-          </button>
+            List
+            {itemCount > 0 ? (
+              <span className="ml-2 rounded-full bg-brass px-1.5 py-0.5 text-[10px] text-charcoal">
+                {itemCount}
+              </span>
+            ) : null}
+          </Link>
         </div>
+        <button
+          type="button"
+          onClick={() => void addToShoppingList()}
+          disabled={adding}
+          className="mt-4 min-h-12 w-full rounded-xl bg-olive font-display text-sm uppercase tracking-[0.12em] text-offwhite hover:bg-olive-hover disabled:opacity-70"
+        >
+          {adding
+            ? "Adding"
+            : added
+              ? "Added to Shopping List"
+              : "Add to Shopping List"}
+        </button>
+        {added ? (
+          <p className="mt-2 text-sm text-muted">
+            Shopping list now has {recipeCount}{" "}
+            {recipeCount === 1 ? "recipe" : "recipes"} and {itemCount}{" "}
+            {itemCount === 1 ? "item" : "items"}.
+          </p>
+        ) : null}
+        {addError ? <p className="mt-2 text-sm text-brass">{addError}</p> : null}
         <ul className="mt-4 space-y-3">
           {ingredients.map((ingredient) => (
             <li key={ingredient.name} className="border-b border-line pb-3 last:border-0">
@@ -191,70 +257,6 @@ export function RecipeWorkbench({ recipe }: RecipeWorkbenchProps) {
         </ul>
       </section>
 
-      {listOpen ? (
-        <div className="fixed inset-0 z-30 flex items-end justify-center bg-black/60 px-3 pb-24 pt-10">
-          <div className="max-h-[80dvh] w-full max-w-md overflow-y-auto rounded-3xl border border-line bg-slate p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="font-display text-xs uppercase tracking-[0.16em] text-brass">
-                  Shopping List
-                </p>
-                <h2 className="mt-1 font-display text-xl uppercase tracking-[0.06em]">
-                  {recipe.title}
-                </h2>
-                <p className="mt-1 text-sm text-muted">
-                  Family of {familySize} · {duration} mo
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setListOpen(false)}
-                className="min-h-11 rounded-xl border border-line px-3 font-display text-xs uppercase tracking-[0.12em] text-muted"
-              >
-                Close
-              </button>
-            </div>
-            <ul className="mt-4 space-y-2">
-              {ingredients.map((ingredient) => {
-                const key = ingredient.name;
-                const isChecked = Boolean(checked[key]);
-                return (
-                  <li key={key}>
-                    <label className="flex items-start gap-3 rounded-xl border border-line bg-recessed px-3 py-3">
-                      <input
-                        type="checkbox"
-                        checked={isChecked}
-                        onChange={(event) =>
-                          setChecked((current) => ({
-                            ...current,
-                            [key]: event.target.checked,
-                          }))
-                        }
-                        className="mt-1 h-4 w-4 accent-olive"
-                      />
-                      <span
-                        className={`text-sm leading-5 ${
-                          isChecked ? "text-muted line-through" : "text-offwhite"
-                        }`}
-                      >
-                        {ingredient.shoppingName ?? ingredient.name} —{" "}
-                        {ingredient.displayAmount}
-                      </span>
-                    </label>
-                  </li>
-                );
-              })}
-            </ul>
-            <button
-              type="button"
-              onClick={() => void copyList()}
-              className="mt-4 min-h-12 w-full rounded-xl bg-olive font-display text-sm uppercase tracking-[0.12em] text-offwhite hover:bg-olive-hover"
-            >
-              {copied ? "Copied" : "Copy Shopping List"}
-            </button>
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }

@@ -32,7 +32,7 @@ npm run dev
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` | Local Next.js development server |
-| `npm test` | Unit tests for password hashing, session tokens, cookies, route gating, profile validation, initials, navigation, yard measurements, exclusion math, geocoding helpers, and apothecary batch scaling |
+| `npm test` | Unit tests for password hashing, session tokens, cookies, route gating, profile validation, initials, navigation, yard measurements, exclusion math, free canvas/block rotation, crop labels, geocoding helpers, apothecary batch scaling, and shopping-list aggregation |
 | `npm run lint` | ESLint |
 | `npm run build` | Production build |
 | `npm start` | Run migrations, then start Next.js on `0.0.0.0:$PORT` |
@@ -55,9 +55,10 @@ This app is intended for Railway GitHub auto-deploy.
 - `/` — Create Account / Sign In
 - `/onboarding` — Contact details and marketing opt-in
 - `/home` — Field Guides hub
-- `/planner` — Yard planner with satellite tracing, exclusion zones, and a true-to-scale 2D canvas
+- `/planner` — Yard planner with satellite tracing, exclusion zones, and a true-to-scale 2D canvas with free rotation and crop labels
 - `/apothecary` — 10-remedy Apothecary Guide
-- `/apothecary/[slug]` — Recipe detail with batch scaler and shopping list
+- `/apothecary/[slug]` — Recipe detail with batch scaler and Add to Shopping List
+- `/apothecary/shopping-list` — Cumulative shopping list with normalized combined quantities
 - `/guides` — Redirects to `/home`
 - `/profile` — View/edit profile and sign out, opened from the header avatar
 
