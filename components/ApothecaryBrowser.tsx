@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { ShoppingListPayload } from "@/lib/shopping-store";
 import {
   APOTHECARY_CATEGORIES,
   APOTHECARY_RECIPES,
@@ -13,6 +14,30 @@ import {
 export function ApothecaryBrowser() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<ApothecaryCategory>("All");
+  const [recipeCount, setRecipeCount] = useState(0);
+  const [itemCount, setItemCount] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadCounts() {
+      try {
+        const response = await fetch("/api/apothecary/shopping-list");
+        const payload = (await response.json()) as {
+          shoppingList?: ShoppingListPayload;
+        };
+        if (!cancelled && payload.shoppingList) {
+          setRecipeCount(payload.shoppingList.recipeCount);
+          setItemCount(payload.shoppingList.itemCount);
+        }
+      } catch {
+        // Header badge stays empty if the list cannot load.
+      }
+    }
+    void loadCounts();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const recipes = useMemo(() => {
     return APOTHECARY_RECIPES.filter((recipe) => {
@@ -23,12 +48,25 @@ export function ApothecaryBrowser() {
 
   return (
     <div className="space-y-4">
-      <Link
-        href="/home"
-        className="inline-flex min-h-11 items-center font-display text-xs uppercase tracking-[0.14em] text-brass"
-      >
-        Back to Home
-      </Link>
+      <div className="flex items-center justify-between gap-3">
+        <Link
+          href="/home"
+          className="inline-flex min-h-11 items-center font-display text-xs uppercase tracking-[0.14em] text-brass"
+        >
+          Back to Home
+        </Link>
+        <Link
+          href="/apothecary/shopping-list"
+          className="inline-flex min-h-11 items-center rounded-xl border border-brass px-3 font-display text-xs uppercase tracking-[0.12em] text-brass"
+        >
+          Shopping List
+          {recipeCount > 0 || itemCount > 0 ? (
+            <span className="ml-2 rounded-full bg-brass px-1.5 py-0.5 text-[10px] text-charcoal">
+              {recipeCount}/{itemCount}
+            </span>
+          ) : null}
+        </Link>
+      </div>
 
       <section className="rounded-2xl border border-brass/70 bg-recessed px-4 py-3">
         <p className="text-xs leading-5 text-muted">{EDUCATIONAL_DISCLAIMER}</p>
@@ -43,7 +81,7 @@ export function ApothecaryBrowser() {
         </h1>
         <p className="mt-2 text-sm leading-6 text-muted">
           Ten traditional household remedies with batch scaling, storage notes,
-          and a shopping list for the current batch.
+          and a cumulative shopping list across recipes.
         </p>
       </section>
 

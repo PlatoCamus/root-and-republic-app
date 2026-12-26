@@ -3,6 +3,16 @@ import {
   isValidLatLng,
   type LatLng,
 } from "./yard-math";
+import {
+  isCropKey,
+  normalizeCrop,
+  type CropKey,
+} from "./yard-crops";
+import {
+  LAYOUT_VERSION,
+  legacyAabbOriginToUnrotated,
+  normalizeDegrees,
+} from "./yard-rotation";
 
 export const EXCLUSION_KINDS = [
   "house",
@@ -24,7 +34,7 @@ export const ELEMENT_KINDS = [
 
 export type ExclusionKind = (typeof EXCLUSION_KINDS)[number];
 export type ElementKind = (typeof ELEMENT_KINDS)[number];
-export type ElementRotation = 0 | 90;
+export type ElementRotation = number;
 
 export type YardExclusion = {
   id: string;
@@ -41,7 +51,9 @@ export type YardElement = {
   yFt: number;
   widthFt: number;
   lengthFt: number;
-  rotationDeg: ElementRotation;
+  rotationDeg: number;
+  crop: CropKey;
+  layoutVersion: typeof LAYOUT_VERSION;
 };
 
 export type YardPlanRecord = {
@@ -54,6 +66,7 @@ export type YardPlanRecord = {
   points_json: unknown;
   exclusions_json: unknown;
   elements_json: unknown;
+  canvas_rotation_deg: number | null;
   area_sq_ft: number | null;
   perimeter_ft: number | null;
   updated_at: Date;
@@ -67,6 +80,7 @@ export type YardPlanInput = {
   points: LatLng[];
   exclusions: YardExclusion[];
   elements: YardElement[];
+  canvasRotationDeg: number;
 };
 
 export type YardPlanPayload = {
@@ -78,6 +92,7 @@ export type YardPlanPayload = {
   points: LatLng[];
   exclusions: YardExclusion[];
   elements: YardElement[];
+  canvasRotationDeg: number;
   areaSqFt: number | null;
   perimeterFt: number | null;
   excludedSqFt: number;
@@ -271,7 +286,19 @@ export function parseYardElements(value: unknown): YardElement[] | null {
     const yFt = readFiniteNumber(record.yFt);
     const widthFt = readFiniteNumber(record.widthFt);
     const lengthFt = readFiniteNumber(record.lengthFt);
-    const rotationDeg = record.rotationDeg === 90 ? 90 : record.rotationDeg === 0 ? 0 : null;
+    const rotationRaw =
+      record.rotationDeg == null || record.rotationDeg === ""
+        ? 0
+        : readFiniteNumber(record.rotationDeg);
+    if (rotationRaw == null) {
+      return null;
+    }
+    const rotationDeg = normalizeDegrees(rotationRaw);
+    const layoutVersion = record.layoutVersion === LAYOUT_VERSION ? LAYOUT_VERSION : 1;
+    if (record.crop != null && record.crop !== "" && !isCropKey(record.crop)) {
+      return null;
+    }
+    const crop = normalizeCrop(record.crop);
     if (
       !id ||
       !label ||
@@ -280,10 +307,9 @@ export function parseYardElements(value: unknown): YardElement[] | null {
       yFt == null ||
       widthFt == null ||
       lengthFt == null ||
-      rotationDeg == null ||
       seen.has(id) ||
-      xFt < 0 ||
-      yFt < 0 ||
+      xFt < -MAX_DIMENSION_FT ||
+      yFt < -MAX_DIMENSION_FT ||
       xFt > MAX_POSITION_FT ||
       yFt > MAX_POSITION_FT ||
       widthFt <= 0 ||
@@ -293,16 +319,22 @@ export function parseYardElements(value: unknown): YardElement[] | null {
     ) {
       return null;
     }
+    const origin =
+      layoutVersion < LAYOUT_VERSION && rotationDeg === 90
+        ? legacyAabbOriginToUnrotated(xFt, yFt, widthFt, lengthFt)
+        : { xFt, yFt };
     seen.add(id);
     elements.push({
       id,
       label,
       kind: record.kind,
-      xFt,
-      yFt,
+      xFt: origin.xFt,
+      yFt: origin.yFt,
       widthFt,
       lengthFt,
       rotationDeg,
+      crop,
+      layoutVersion: LAYOUT_VERSION,
     });
   }
   return elements;
@@ -348,7 +380,7 @@ export function validateYardPayload(
     return {
       ok: false,
       error:
-        "Each yard element needs an id, label, kind, size in feet, and a 0 or 90 degree rotation.",
+        "Each yard element needs an id, label, kind, size in feet, and a rotation from 0 to 360 degrees.",
     };
   }
 
@@ -367,6 +399,14 @@ export function validateYardPayload(
     return { ok: false, error: "Map center must be a valid latitude and longitude." };
   }
 
+  const canvasRotationRaw =
+    body.canvasRotationDeg == null || body.canvasRotationDeg === ""
+      ? 0
+      : readFiniteNumber(body.canvasRotationDeg);
+  if (canvasRotationRaw == null) {
+    return { ok: false, error: "Canvas rotation must be a number of degrees." };
+  }
+
   return {
     ok: true,
     data: {
@@ -377,6 +417,7 @@ export function validateYardPayload(
       points,
       exclusions,
       elements,
+      canvasRotationDeg: normalizeDegrees(canvasRotationRaw),
     },
   };
 }
@@ -386,6 +427,11 @@ export function serializeYardPlan(record: YardPlanRecord): YardPlanPayload {
   const exclusions = parseYardExclusions(record.exclusions_json) ?? [];
   const elements = parseYardElements(record.elements_json) ?? [];
   const summary = computeExclusionSummary(points, exclusions);
+  const canvasRotationDeg = normalizeDegrees(
+    typeof record.canvas_rotation_deg === "number"
+      ? record.canvas_rotation_deg
+      : Number(record.canvas_rotation_deg ?? 0),
+  );
   return {
     id: record.id,
     label: record.label,
@@ -395,6 +441,7 @@ export function serializeYardPlan(record: YardPlanRecord): YardPlanPayload {
     points,
     exclusions,
     elements,
+    canvasRotationDeg,
     areaSqFt: record.area_sq_ft,
     perimeterFt: record.perimeter_ft,
     excludedSqFt: summary.excludedSqFt,
@@ -414,8 +461,13 @@ export function elementFootprint(element: YardElement): {
   widthFt: number;
   lengthFt: number;
 } {
-  if (element.rotationDeg === 90) {
-    return { widthFt: element.lengthFt, lengthFt: element.widthFt };
-  }
   return { widthFt: element.widthFt, lengthFt: element.lengthFt };
+}
+
+export function readCanvasRotationDeg(value: unknown): number {
+  if (value == null || value === "") {
+    return 0;
+  }
+  const numeric = typeof value === "number" ? value : Number(value);
+  return normalizeDegrees(numeric);
 }
