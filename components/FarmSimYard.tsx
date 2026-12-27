@@ -9,22 +9,28 @@ import {
 } from "react";
 import { CropIcon } from "@/components/CropIcon";
 import {
-  drawElementSprite,
-  drawExclusion,
-  drawFence,
-  drawGrass,
-  drawGrid,
+  drawFarmSimScene,
   fitCamera,
   hitElement,
+  screenPanToCameraDelta,
   screenToWorld,
   type Camera,
 } from "@/lib/farm-sim-draw";
 import {
+  BUILD_TRAY_DEFAULT_OPEN,
+  ROTATE_YARD_DEFAULT_OPEN,
+  defaultPlantCropTab,
+  farmSimRotationDegrees,
+  farmSimRotationLabel,
+  farmSimRotationTarget,
+  plantPickerCrops,
+} from "@/lib/farm-sim-ui";
+import {
   growCardSlugForCrop,
   isPlantableKind,
   suggestedCropLabel,
-  YARD_PLANT_CROPS,
   type CropKey,
+  type PlantCropTab,
 } from "@/lib/yard-crops";
 import { elementFitsYard, elementPolygon, findOpenPlacement, snapFeet } from "@/lib/yard-fit";
 import {
@@ -44,13 +50,16 @@ type FarmSimYardProps = {
   points: LatLng[];
   exclusions: YardExclusion[];
   elements: YardElement[];
+  canvasRotationDeg: number;
   selectedId: string | null;
   saving: boolean;
   savedMessage: string;
   onSelect: (id: string | null) => void;
   onChangeElements: (elements: YardElement[]) => void;
+  onChangeCanvasRotation: (degrees: number) => void;
   onSave: () => void;
   onEditBoundaries: () => void;
+  onExit: () => void;
 };
 
 type DragState =
@@ -89,17 +98,25 @@ export function FarmSimYard({
   points,
   exclusions,
   elements,
+  canvasRotationDeg,
   selectedId,
   saving,
   savedMessage,
   onSelect,
   onChangeElements,
+  onChangeCanvasRotation,
   onSave,
   onEditBoundaries,
+  onExit,
 }: FarmSimYardProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
-  const cameraRef = useRef<Camera>({ x: 40, y: 40, zoom: 1 });
+  const cameraRef = useRef<Camera>({
+    x: 40,
+    y: 40,
+    zoom: 1,
+    rotationDeg: canvasRotationDeg,
+  });
   const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
   const dragRef = useRef<DragState | null>(null);
   const inertiaRef = useRef({ vx: 0, vy: 0 });
@@ -108,6 +125,9 @@ export function FarmSimYard({
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [plantOpen, setPlantOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [trayOpen, setTrayOpen] = useState(BUILD_TRAY_DEFAULT_OPEN);
+  const [rotateYardOpen, setRotateYardOpen] = useState(ROTATE_YARD_DEFAULT_OPEN);
+  const [plantTab, setPlantTab] = useState<PlantCropTab>(defaultPlantCropTab());
   const [addToCalendar, setAddToCalendar] = useState(true);
   const [calendarNote, setCalendarNote] = useState("");
   const [placeNote, setPlaceNote] = useState("");
@@ -132,6 +152,18 @@ export function FarmSimYard({
     ];
   }
   const occupiedPolys = blockersFor();
+  const rotationLabel = farmSimRotationLabel(selected, canvasRotationDeg);
+  const rotationDegrees = farmSimRotationDegrees(selected, canvasRotationDeg);
+  const rotationTarget = farmSimRotationTarget(selected);
+  const showRotateSlider = Boolean(selected) || rotateYardOpen;
+
+  function resetPointerState() {
+    pointersRef.current.clear();
+    dragRef.current = null;
+    ghostRef.current = null;
+    draggingRef.current = false;
+    inertiaRef.current = { vx: 0, vy: 0 };
+  }
 
   function fitYard() {
     const canvas = canvasRef.current;
@@ -143,9 +175,17 @@ export function FarmSimYard({
       canvas.clientWidth,
       canvas.clientHeight,
       PX_PER_FT,
+      canvasRotationDeg,
     );
     setTick((value) => value + 1);
   }
+
+  useEffect(() => {
+    cameraRef.current = {
+      ...cameraRef.current,
+      rotationDeg: canvasRotationDeg,
+    };
+  }, [canvasRotationDeg]);
 
   useEffect(() => {
     const wrap = wrapRef.current;
@@ -177,6 +217,10 @@ export function FarmSimYard({
   }, [selectedId]);
 
   useEffect(() => {
+    resetPointerState();
+  }, [plantOpen, trayOpen]);
+
+  useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || size.width === 0 || size.height === 0) {
       return;
@@ -195,11 +239,16 @@ export function FarmSimYard({
     const render = () => {
       const inertia = inertiaRef.current;
       if (!dragRef.current && (Math.abs(inertia.vx) > 0.05 || Math.abs(inertia.vy) > 0.05)) {
-        const scale = PX_PER_FT * cameraRef.current.zoom;
+        const delta = screenPanToCameraDelta(
+          inertia.vx,
+          inertia.vy,
+          cameraRef.current,
+          PX_PER_FT,
+        );
         cameraRef.current = {
           ...cameraRef.current,
-          x: cameraRef.current.x - inertia.vx / scale,
-          y: cameraRef.current.y + inertia.vy / scale,
+          x: cameraRef.current.x + delta.x,
+          y: cameraRef.current.y + delta.y,
         };
         inertia.vx *= 0.9;
         inertia.vy *= 0.9;
@@ -207,26 +256,11 @@ export function FarmSimYard({
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, size.width, size.height);
-      ctx.fillStyle = "#171614";
-      ctx.fillRect(0, 0, size.width, size.height);
 
-      const camera = cameraRef.current;
-      drawGrass(ctx, projection.outer, camera, size.width, size.height, PX_PER_FT);
-      if (draggingRef.current) {
-        drawGrid(ctx, projection.outer, camera, size.width, size.height, PX_PER_FT);
-      }
-      drawFence(ctx, projection.outer, camera, size.width, size.height, PX_PER_FT);
-      projection.exclusions.forEach((zone) => {
-        drawExclusion(
-          ctx,
-          zone.kind,
-          zone.localPoints,
-          camera,
-          size.width,
-          size.height,
-          PX_PER_FT,
-        );
-      });
+      const camera = {
+        ...cameraRef.current,
+        rotationDeg: canvasRotationDeg,
+      };
       const ghost = ghostRef.current;
       const polysExcept = (ignoreId?: string | null) => [
         ...exclusionPolys,
@@ -234,41 +268,36 @@ export function FarmSimYard({
           .filter((item) => item.id !== ignoreId)
           .map((item) => elementPolygon(item)),
       ];
-      elements.forEach((element) => {
-        if (ghost && dragRef.current?.mode === "move" && element.id === ghost.id) {
-          return;
-        }
-        const moving = draggingRef.current && element.id === selectedId;
-        const fits = moving
-          ? elementFitsYard(element, projection.outer, polysExcept(element.id))
-          : true;
-        drawElementSprite(
-          ctx,
-          element,
+      const moving = elements.find((element) => element.id === selectedId);
+      const moveFits =
+        draggingRef.current && moving
+          ? elementFitsYard(moving, projection.outer, polysExcept(moving.id))
+          : null;
+      const ghostFits = ghost
+        ? elementFitsYard(
+            ghost,
+            projection.outer,
+            polysExcept(dragRef.current?.mode === "move" ? ghost.id : null),
+          )
+        : null;
+      try {
+        drawFarmSimScene(ctx, {
+          outer: projection.outer,
+          exclusions: projection.exclusions,
+          elements,
           camera,
-          size.width,
-          size.height,
-          PX_PER_FT,
-          element.id === selectedId,
-          moving ? (fits ? "ok" : "bad") : "none",
-        );
-      });
-      if (ghost) {
-        const fits = elementFitsYard(
+          width: size.width,
+          height: size.height,
+          pxPerFt: PX_PER_FT,
+          selectedId,
           ghost,
-          projection.outer,
-          polysExcept(dragRef.current?.mode === "move" ? ghost.id : null),
-        );
-        drawElementSprite(
-          ctx,
-          ghost,
-          camera,
-          size.width,
-          size.height,
-          PX_PER_FT,
-          true,
-          fits ? "ok" : "bad",
-        );
+          dragging: draggingRef.current,
+          moveFits,
+          ghostFits,
+        });
+      } catch {
+        ctx.fillStyle = "#171614";
+        ctx.fillRect(0, 0, size.width, size.height);
       }
       frame = window.requestAnimationFrame(render);
     };
@@ -287,6 +316,7 @@ export function FarmSimYard({
       canvas.removeEventListener("wheel", onWheel);
     };
   }, [
+    canvasRotationDeg,
     elements,
     exclusionPolys,
     projection.exclusions,
@@ -313,7 +343,7 @@ export function FarmSimYard({
     }
     return screenToWorld(
       screen,
-      cameraRef.current,
+      { ...cameraRef.current, rotationDeg: canvasRotationDeg },
       canvas.clientWidth,
       canvas.clientHeight,
       PX_PER_FT,
@@ -373,6 +403,7 @@ export function FarmSimYard({
     onChangeElements([...elements, next]);
     onSelect(next.id);
     setPlaceNote("");
+    setTrayOpen(false);
     return true;
   }
 
@@ -391,6 +422,15 @@ export function FarmSimYard({
           : element,
       ),
     );
+  }
+
+  function setActiveRotation(degrees: number) {
+    const next = normalizeDegrees(degrees);
+    if (selected) {
+      updateElement(selected.id, { rotationDeg: next });
+      return;
+    }
+    onChangeCanvasRotation(next);
   }
 
   function onCanvasPointerDown(event: ReactPointerEvent<HTMLCanvasElement>) {
@@ -463,11 +503,16 @@ export function FarmSimYard({
     if (drag.mode === "pan") {
       const dx = screen.x - drag.lastX;
       const dy = screen.y - drag.lastY;
-      const scale = PX_PER_FT * cameraRef.current.zoom;
+      const delta = screenPanToCameraDelta(
+        dx,
+        dy,
+        { ...cameraRef.current, rotationDeg: canvasRotationDeg },
+        PX_PER_FT,
+      );
       cameraRef.current = {
         ...cameraRef.current,
-        x: cameraRef.current.x - dx / scale,
-        y: cameraRef.current.y + dy / scale,
+        x: cameraRef.current.x + delta.x,
+        y: cameraRef.current.y + delta.y,
       };
       inertiaRef.current = { vx: dx, vy: dy };
       dragRef.current = { ...drag, lastX: screen.x, lastY: screen.y, moved: drag.moved || Math.hypot(dx, dy) > 3 };
@@ -494,12 +539,6 @@ export function FarmSimYard({
     const drag = dragRef.current;
     if (drag?.mode === "pan" && !drag.moved) {
       onSelect(null);
-    }
-    if (drag?.mode === "move") {
-      const current = elements.find((element) => element.id === drag.id);
-      if (current && !elementFitsYard(current, projection.outer, blockersFor(current.id))) {
-        // Keep the piece where the user dropped it; glow already warned them.
-      }
     }
     if (pointersRef.current.size < 2 && drag?.mode === "pinch") {
       dragRef.current = null;
@@ -569,6 +608,7 @@ export function FarmSimYard({
         const placed = { ...ghost, id: newId() };
         onChangeElements([...elements, placed]);
         onSelect(placed.id);
+        setTrayOpen(false);
       }
     } else if (drag?.mode === "tray") {
       dropInViewCenter(preset);
@@ -609,16 +649,18 @@ export function FarmSimYard({
         setCalendarNote("Could not add that crop to the planting calendar.");
       }
     } else if (addToCalendar && crop !== "none") {
-      setCalendarNote(
-        "Planted on the bed. Farming Guide crops can be added to the planting calendar.",
-      );
+      setCalendarNote("Planted on the bed.");
     } else {
       setCalendarNote("");
     }
+    setPlantOpen(false);
+    resetPointerState();
   }
 
+  const pickerCrops = plantPickerCrops(plantTab);
+
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col">
+    <div className="relative flex h-full min-h-0 flex-1 flex-col bg-header">
       <div className="relative min-h-0 flex-1" ref={wrapRef}>
         <canvas
           ref={canvasRef}
@@ -629,10 +671,20 @@ export function FarmSimYard({
           onPointerCancel={onCanvasPointerUp}
         />
 
-        <div className="pointer-events-none absolute left-2 top-2 rounded-lg bg-header/80 px-2 py-1 text-[11px] text-offwhite">
-          Net {compactSqFt(summary.usableSqFt)} sq ft
+        <div className="absolute left-2 top-[max(0.6rem,env(safe-area-inset-top))] z-10 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onExit}
+            className="min-h-11 min-w-11 rounded-full border border-line bg-slate/95 font-display text-xl text-offwhite"
+            aria-label="Exit yard builder"
+          >
+            ×
+          </button>
+          <div className="rounded-lg bg-header/80 px-2 py-1 text-[11px] text-offwhite">
+            Net {compactSqFt(summary.usableSqFt)} sq ft
+          </div>
         </div>
-        <div className="absolute right-2 top-2 flex flex-col gap-1">
+        <div className="absolute right-2 top-[max(0.6rem,env(safe-area-inset-top))] z-10 flex flex-col gap-1">
           <button
             type="button"
             onClick={() => {
@@ -683,182 +735,264 @@ export function FarmSimYard({
           </button>
         </div>
 
-        {selected ? (
-          <div className="absolute inset-x-2 bottom-2 rounded-2xl border border-line bg-slate/95 p-2 shadow-lg">
-            <p className="truncate px-1 text-sm text-offwhite">
-              {selected.label}
-              <span className="ml-2 text-xs text-muted">
-                {selected.widthFt} × {selected.lengthFt} ft
-              </span>
-            </p>
-            <div className="mt-2 grid grid-cols-4 gap-1">
-              <button
-                type="button"
-                onClick={() =>
-                  updateElement(selected.id, {
-                    rotationDeg: normalizeDegrees(selected.rotationDeg + 90),
-                  })
-                }
-                className="min-h-10 rounded-lg border border-line font-display text-[10px] uppercase tracking-[0.08em] text-offwhite"
-              >
-                Rotate
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setPlantOpen((open) => !open);
-                  setEditOpen(false);
-                }}
-                disabled={!isPlantableKind(selected.kind)}
-                className="min-h-10 rounded-lg border border-line font-display text-[10px] uppercase tracking-[0.08em] text-offwhite disabled:opacity-40"
-              >
-                Plant
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setEditOpen((open) => !open);
-                  setPlantOpen(false);
-                }}
-                className="min-h-10 rounded-lg border border-brass font-display text-[10px] uppercase tracking-[0.08em] text-brass"
-              >
-                Resize
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onChangeElements(elements.filter((element) => element.id !== selected.id));
-                  onSelect(null);
-                }}
-                className="min-h-10 rounded-lg border border-line font-display text-[10px] uppercase tracking-[0.08em] text-offwhite"
-              >
-                Delete
-              </button>
-            </div>
-            <label className="mt-2 block px-1">
-              <span className="sr-only">Rotation angle</span>
-              <input
-                type="range"
-                min={0}
-                max={360}
-                step={1}
-                value={Math.round(selected.rotationDeg)}
-                onChange={(event) =>
-                  updateElement(selected.id, {
-                    rotationDeg: normalizeDegrees(Number(event.target.value)),
-                  })
-                }
-                className="yard-rotate-slider w-full"
-              />
-            </label>
-            {plantOpen && isPlantableKind(selected.kind) ? (
-              <div className="mt-2 max-h-40 overflow-y-auto">
-                <div className="grid grid-cols-4 gap-1.5">
-                  {YARD_PLANT_CROPS.map((crop) => (
+        <div className="absolute inset-x-2 bottom-[max(0.6rem,env(safe-area-inset-bottom))] z-10 space-y-2">
+          {selected ? (
+            <div className="rounded-2xl border border-line bg-slate/95 p-2 shadow-lg">
+              <p className="truncate px-1 text-sm text-offwhite">
+                {selected.label}
+                <span className="ml-2 text-xs text-muted">
+                  {selected.widthFt} × {selected.lengthFt} ft
+                </span>
+              </p>
+              <div className="mt-2 grid grid-cols-4 gap-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateElement(selected.id, {
+                      rotationDeg: normalizeDegrees(selected.rotationDeg + 90),
+                    })
+                  }
+                  className="min-h-10 rounded-lg border border-line font-display text-[10px] uppercase tracking-[0.08em] text-offwhite"
+                >
+                  Rotate
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPlantOpen((open) => !open);
+                    setEditOpen(false);
+                    setPlantTab(defaultPlantCropTab());
+                    setCalendarNote("");
+                  }}
+                  disabled={!isPlantableKind(selected.kind)}
+                  className="min-h-10 rounded-lg border border-line font-display text-[10px] uppercase tracking-[0.08em] text-offwhite disabled:opacity-40"
+                >
+                  Plant
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditOpen((open) => !open);
+                    setPlantOpen(false);
+                  }}
+                  className="min-h-10 rounded-lg border border-brass font-display text-[10px] uppercase tracking-[0.08em] text-brass"
+                >
+                  Resize
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChangeElements(elements.filter((element) => element.id !== selected.id));
+                    onSelect(null);
+                  }}
+                  className="min-h-10 rounded-lg border border-line font-display text-[10px] uppercase tracking-[0.08em] text-offwhite"
+                >
+                  Delete
+                </button>
+              </div>
+              {plantOpen && isPlantableKind(selected.kind) ? (
+                <div className="mt-2 max-h-52 overflow-y-auto">
+                  <div className="mb-2 grid grid-cols-2 gap-1 rounded-full border border-line bg-recessed p-1">
                     <button
-                      key={crop.key}
                       type="button"
-                      onClick={() => void plantCrop(crop.key)}
-                      className={`flex min-h-12 flex-col items-center justify-center rounded-xl px-1 ${
-                        selected.crop === crop.key
-                          ? "bg-olive ring-1 ring-brass"
-                          : "border border-line"
+                      onClick={() => setPlantTab("backyard")}
+                      className={`min-h-9 rounded-full font-display text-[10px] uppercase tracking-[0.1em] ${
+                        plantTab === "backyard" ? "bg-brass text-charcoal" : "text-muted"
                       }`}
                     >
-                      <CropIcon crop={crop.key} size={18} title={crop.label} />
-                      <span className="mt-1 text-[10px] text-offwhite">{crop.shortLabel}</span>
+                      Backyard Crops
                     </button>
-                  ))}
+                    <button
+                      type="button"
+                      onClick={() => setPlantTab("apothecary")}
+                      className={`min-h-9 rounded-full font-display text-[10px] uppercase tracking-[0.1em] ${
+                        plantTab === "apothecary" ? "bg-brass text-charcoal" : "text-muted"
+                      }`}
+                    >
+                      Apothecary Herbs
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {pickerCrops.map((crop) => (
+                      <button
+                        key={crop.key}
+                        type="button"
+                        onClick={() => void plantCrop(crop.key)}
+                        className={`flex min-h-12 flex-col items-center justify-center rounded-xl px-1 ${
+                          selected.crop === crop.key
+                            ? "bg-olive ring-1 ring-brass"
+                            : "border border-line"
+                        }`}
+                      >
+                        <CropIcon crop={crop.key} size={18} title={crop.label} />
+                        <span className="mt-1 text-[10px] text-offwhite">{crop.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <label className="mt-2 flex items-center gap-2 px-1 text-xs text-offwhite">
+                    <input
+                      type="checkbox"
+                      checked={addToCalendar}
+                      onChange={(event) => setAddToCalendar(event.target.checked)}
+                    />
+                    Add to Planting Calendar
+                  </label>
+                  {calendarNote ? (
+                    <p className="mt-1 px-1 text-xs text-muted">{calendarNote}</p>
+                  ) : null}
                 </div>
-                <label className="mt-2 flex items-center gap-2 px-1 text-xs text-offwhite">
-                  <input
-                    type="checkbox"
-                    checked={addToCalendar}
-                    onChange={(event) => setAddToCalendar(event.target.checked)}
-                  />
-                  Add to Planting Calendar
-                </label>
-                {calendarNote ? (
-                  <p className="mt-1 px-1 text-xs text-muted">{calendarNote}</p>
-                ) : null}
+              ) : null}
+              {editOpen ? (
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <label className="block text-xs text-muted">
+                    Name
+                    <input
+                      value={selected.label}
+                      onChange={(event) =>
+                        updateElement(selected.id, { label: event.target.value })
+                      }
+                      className="mt-1 min-h-10 w-full rounded-lg border border-line bg-recessed px-2 text-sm text-offwhite"
+                    />
+                  </label>
+                  <label className="block text-xs text-muted">
+                    Width ft
+                    <input
+                      inputMode="decimal"
+                      value={String(selected.widthFt)}
+                      onChange={(event) => {
+                        const widthFt = Number(event.target.value);
+                        if (Number.isFinite(widthFt) && widthFt > 0) {
+                          updateElement(selected.id, { widthFt });
+                        }
+                      }}
+                      className="mt-1 min-h-10 w-full rounded-lg border border-line bg-recessed px-2 text-sm text-offwhite"
+                    />
+                  </label>
+                  <label className="block text-xs text-muted">
+                    Depth ft
+                    <input
+                      inputMode="decimal"
+                      value={String(selected.lengthFt)}
+                      onChange={(event) => {
+                        const lengthFt = Number(event.target.value);
+                        if (Number.isFinite(lengthFt) && lengthFt > 0) {
+                          updateElement(selected.id, { lengthFt });
+                        }
+                      }}
+                      className="mt-1 min-h-10 w-full rounded-lg border border-line bg-recessed px-2 text-sm text-offwhite"
+                    />
+                  </label>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          {trayOpen ? (
+            <div className="rounded-2xl border border-line bg-slate/95 p-2 shadow-lg">
+              <div className="mb-2 flex items-center justify-between px-1">
+                <p className="font-display text-[11px] uppercase tracking-[0.12em] text-offwhite">
+                  Build Tray
+                </p>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setTrayOpen(false)}
+                    className="min-h-9 rounded-lg border border-brass px-3 font-display text-[11px] uppercase tracking-[0.1em] text-brass"
+                  >
+                    Done
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTrayOpen(false)}
+                    className="min-h-9 min-w-9 rounded-lg border border-line font-display text-lg text-offwhite"
+                    aria-label="Close build tray"
+                  >
+                    ×
+                  </button>
+                </div>
               </div>
+              <div className="farm-sim-tray flex gap-2 overflow-x-auto pb-1">
+                {FARM_SIM_TRAY.map((preset) => (
+                  <button
+                    key={preset.kind}
+                    type="button"
+                    onPointerDown={(event) => onTrayPointerDown(event, preset)}
+                    onPointerMove={onTrayPointerMove}
+                    onPointerUp={(event) => onTrayPointerUp(event, preset)}
+                    onPointerCancel={(event) => onTrayPointerUp(event, preset)}
+                    className="min-h-[4.5rem] min-w-[6.4rem] shrink-0 rounded-xl border border-line bg-recessed px-2 py-2 text-left"
+                  >
+                    <span className="block font-display text-[11px] uppercase tracking-[0.08em] text-offwhite">
+                      {preset.label}
+                    </span>
+                    <span className="text-[11px] text-muted">
+                      {preset.widthFt}×{preset.lengthFt} ft
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <p className="mt-1 text-center text-[11px] text-muted">
+                Drag a piece onto the grass, or tap to drop it on open lawn.
+              </p>
+            </div>
+          ) : null}
+
+          <div className="rounded-2xl border border-line bg-slate/95 p-2 shadow-lg">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (selected) {
+                    onSelect(null);
+                    setRotateYardOpen(true);
+                    return;
+                  }
+                  setRotateYardOpen((open) => !open);
+                }}
+                className={`min-h-10 shrink-0 rounded-full px-3 font-display text-[10px] uppercase tracking-[0.1em] ${
+                  rotationTarget === "whole-yard"
+                    ? "bg-brass text-header"
+                    : "border border-line text-offwhite"
+                }`}
+              >
+                Rotate Yard
+              </button>
+              <button
+                type="button"
+                onClick={() => setTrayOpen(true)}
+                className="min-h-10 flex-1 rounded-full bg-olive font-display text-xs uppercase tracking-[0.12em] text-offwhite"
+              >
+                + Build
+              </button>
+            </div>
+            {showRotateSlider ? (
+              <label className="mt-2 block px-1">
+                <span
+                  className={`mb-1 block font-display text-[11px] uppercase tracking-[0.12em] ${
+                    selected ? "text-brass" : "text-offwhite"
+                  }`}
+                >
+                  {rotationLabel}
+                </span>
+                <input
+                  type="range"
+                  min={0}
+                  max={360}
+                  step={1}
+                  value={Math.round(rotationDegrees)}
+                  onChange={(event) => setActiveRotation(Number(event.target.value))}
+                  aria-label={rotationLabel}
+                  className="yard-rotate-slider w-full"
+                />
+              </label>
             ) : null}
-            {editOpen ? (
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                <label className="block text-xs text-muted">
-                  Name
-                  <input
-                    value={selected.label}
-                    onChange={(event) =>
-                      updateElement(selected.id, { label: event.target.value })
-                    }
-                    className="mt-1 min-h-10 w-full rounded-lg border border-line bg-recessed px-2 text-sm text-offwhite"
-                  />
-                </label>
-                <label className="block text-xs text-muted">
-                  Width ft
-                  <input
-                    inputMode="decimal"
-                    value={String(selected.widthFt)}
-                    onChange={(event) => {
-                      const widthFt = Number(event.target.value);
-                      if (Number.isFinite(widthFt) && widthFt > 0) {
-                        updateElement(selected.id, { widthFt });
-                      }
-                    }}
-                    className="mt-1 min-h-10 w-full rounded-lg border border-line bg-recessed px-2 text-sm text-offwhite"
-                  />
-                </label>
-                <label className="block text-xs text-muted">
-                  Depth ft
-                  <input
-                    inputMode="decimal"
-                    value={String(selected.lengthFt)}
-                    onChange={(event) => {
-                      const lengthFt = Number(event.target.value);
-                      if (Number.isFinite(lengthFt) && lengthFt > 0) {
-                        updateElement(selected.id, { lengthFt });
-                      }
-                    }}
-                    className="mt-1 min-h-10 w-full rounded-lg border border-line bg-recessed px-2 text-sm text-offwhite"
-                  />
-                </label>
-              </div>
+            {savedMessage ? (
+              <p className="mt-1 text-center text-xs text-muted">{savedMessage}</p>
+            ) : placeNote ? (
+              <p className="mt-1 text-center text-[11px] text-brass">{placeNote}</p>
             ) : null}
           </div>
-        ) : null}
-      </div>
-
-      <div className="shrink-0 border-t border-line bg-slate px-2 py-2">
-        <div className="farm-sim-tray flex gap-2 overflow-x-auto pb-1">
-          {FARM_SIM_TRAY.map((preset) => (
-            <button
-              key={preset.kind}
-              type="button"
-              onPointerDown={(event) => onTrayPointerDown(event, preset)}
-              onPointerMove={onTrayPointerMove}
-              onPointerUp={(event) => onTrayPointerUp(event, preset)}
-              onPointerCancel={(event) => onTrayPointerUp(event, preset)}
-              className="min-h-[4.5rem] min-w-[6.4rem] shrink-0 rounded-xl border border-line bg-recessed px-2 py-2 text-left"
-            >
-              <span className="block font-display text-[11px] uppercase tracking-[0.08em] text-offwhite">
-                {preset.label}
-              </span>
-              <span className="text-[11px] text-muted">
-                {preset.widthFt}×{preset.lengthFt} ft
-              </span>
-            </button>
-          ))}
         </div>
-        {savedMessage ? (
-          <p className="mt-1 text-center text-xs text-muted">{savedMessage}</p>
-        ) : placeNote ? (
-          <p className="mt-1 text-center text-[11px] text-brass">{placeNote}</p>
-        ) : (
-          <p className="mt-1 text-center text-[11px] text-muted">
-            Drag a piece onto the grass, or tap to drop it on open lawn.
-          </p>
-        )}
       </div>
     </div>
   );
