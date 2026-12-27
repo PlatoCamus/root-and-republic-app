@@ -7,7 +7,9 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { CropIcon } from "@/components/CropIcon";
+import { YardJoystick } from "@/components/YardJoystick";
 import {
   drawFarmSimScene,
   fitCamera,
@@ -16,6 +18,7 @@ import {
   screenToWorld,
   type Camera,
 } from "@/lib/farm-sim-draw";
+import { joystickYardDeltaForFrame } from "@/lib/farm-sim-joystick";
 import {
   BUILD_TRAY_DEFAULT_OPEN,
   ROTATE_YARD_DEFAULT_OPEN,
@@ -63,8 +66,7 @@ type FarmSimYardProps = {
 };
 
 type DragState =
-  | { mode: "pan"; lastX: number; lastY: number; moved: boolean }
-  | { mode: "move"; id: string; offsetX: number; offsetY: number }
+  | { mode: "pan"; lastX: number; lastY: number; moved: boolean; hitId: string | null }
   | {
       mode: "tray";
       kind: YardElement["kind"];
@@ -73,6 +75,8 @@ type DragState =
       lengthFt: number;
     }
   | { mode: "pinch"; startDist: number; startZoom: number };
+
+type LivePose = { id: string; xFt: number; yFt: number };
 
 const PX_PER_FT = 7;
 
@@ -122,7 +126,12 @@ export function FarmSimYard({
   const inertiaRef = useRef({ vx: 0, vy: 0 });
   const ghostRef = useRef<YardElement | null>(null);
   const draggingRef = useRef(false);
+  const livePoseRef = useRef<LivePose | null>(null);
+  const joystickStickRef = useRef({ dx: 0, dy: 0, active: false });
+  const joystickClockRef = useRef(0);
+  const hudRef = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
+  const [hudHeight, setHudHeight] = useState(128);
   const [plantOpen, setPlantOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [trayOpen, setTrayOpen] = useState(BUILD_TRAY_DEFAULT_OPEN);
@@ -143,6 +152,18 @@ export function FarmSimYard({
   );
   const selected = elements.find((element) => element.id === selectedId) ?? null;
   const exclusionPolys = projection.exclusions.map((zone) => zone.localPoints);
+  const elementsRef = useRef(elements);
+  const selectedIdRef = useRef(selectedId);
+  const canvasRotationRef = useRef(canvasRotationDeg);
+  const exclusionPolysRef = useRef(exclusionPolys);
+  const projectionRef = useRef(projection);
+  const onChangeElementsRef = useRef(onChangeElements);
+  elementsRef.current = elements;
+  selectedIdRef.current = selectedId;
+  canvasRotationRef.current = canvasRotationDeg;
+  exclusionPolysRef.current = exclusionPolys;
+  projectionRef.current = projection;
+  onChangeElementsRef.current = onChangeElements;
   function blockersFor(ignoreId?: string | null) {
     return [
       ...exclusionPolys,
@@ -161,8 +182,93 @@ export function FarmSimYard({
     pointersRef.current.clear();
     dragRef.current = null;
     ghostRef.current = null;
-    draggingRef.current = false;
+    draggingRef.current = Boolean(joystickStickRef.current.active);
     inertiaRef.current = { vx: 0, vy: 0 };
+  }
+
+  function elementsForDraw(): YardElement[] {
+    const live = livePoseRef.current;
+    const current = elementsRef.current;
+    if (!live) {
+      return current;
+    }
+    return current.map((element) =>
+      element.id === live.id
+        ? { ...element, xFt: live.xFt, yFt: live.yFt }
+        : element,
+    );
+  }
+
+  function commitLivePose() {
+    const live = livePoseRef.current;
+    joystickStickRef.current = { dx: 0, dy: 0, active: false };
+    draggingRef.current = false;
+    if (!live) {
+      return;
+    }
+    const snapped = {
+      id: live.id,
+      xFt: snapFeet(live.xFt),
+      yFt: snapFeet(live.yFt),
+    };
+    livePoseRef.current = null;
+    onChangeElementsRef.current(
+      elementsRef.current.map((element) =>
+        element.id === snapped.id
+          ? {
+              ...element,
+              xFt: snapped.xFt,
+              yFt: snapped.yFt,
+              layoutVersion: LAYOUT_VERSION,
+            }
+          : element,
+      ),
+    );
+  }
+
+  function applyJoystickFrame(now: number) {
+    const stick = joystickStickRef.current;
+    const selectedNow = selectedIdRef.current;
+    if (!stick.active || !selectedNow) {
+      joystickClockRef.current = now;
+      return;
+    }
+    const last = joystickClockRef.current || now;
+    const dtSec = Math.max(0, (now - last) / 1000);
+    joystickClockRef.current = now;
+    const current =
+      livePoseRef.current?.id === selectedNow
+        ? livePoseRef.current
+        : elementsRef.current.find((element) => element.id === selectedNow);
+    if (!current) {
+      return;
+    }
+    const live = livePoseRef.current ?? {
+      id: selectedNow,
+      xFt: current.xFt,
+      yFt: current.yFt,
+    };
+    const delta = joystickYardDeltaForFrame({
+      stickDx: stick.dx,
+      stickDy: stick.dy,
+      canvasRotationDeg: canvasRotationRef.current,
+      pxPerFt: PX_PER_FT,
+      zoom: cameraRef.current.zoom,
+      dtSec,
+    });
+    livePoseRef.current = {
+      id: selectedNow,
+      xFt: live.xFt + delta.x,
+      yFt: live.yFt + delta.y,
+    };
+    draggingRef.current = true;
+  }
+
+  function persistAfterCommit(action: () => void) {
+    flushSync(() => {
+      commitLivePose();
+    });
+    action();
   }
 
   function fitYard() {
@@ -210,15 +316,38 @@ export function FarmSimYard({
   }, [size.width, size.height, points]);
 
   useEffect(() => {
+    const hud = hudRef.current;
+    if (!hud) {
+      return;
+    }
+    const update = () => {
+      setHudHeight(hud.clientHeight);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(hud);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
     if (!selectedId) {
       setPlantOpen(false);
       setEditOpen(false);
+      if (joystickStickRef.current.active || livePoseRef.current) {
+        commitLivePose();
+      }
     }
   }, [selectedId]);
 
   useEffect(() => {
     resetPointerState();
   }, [plantOpen, trayOpen]);
+
+  useEffect(() => {
+    return () => {
+      commitLivePose();
+    };
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -236,7 +365,8 @@ export function FarmSimYard({
     canvas.style.height = `${size.height}px`;
 
     let frame = 0;
-    const render = () => {
+    const render = (now: number) => {
+      applyJoystickFrame(now);
       const inertia = inertiaRef.current;
       if (!dragRef.current && (Math.abs(inertia.vx) > 0.05 || Math.abs(inertia.vy) > 0.05)) {
         const delta = screenPanToCameraDelta(
@@ -259,37 +389,39 @@ export function FarmSimYard({
 
       const camera = {
         ...cameraRef.current,
-        rotationDeg: canvasRotationDeg,
+        rotationDeg: canvasRotationRef.current,
       };
       const ghost = ghostRef.current;
+      const drawElements = elementsForDraw();
+      const projectionNow = projectionRef.current;
       const polysExcept = (ignoreId?: string | null) => [
-        ...exclusionPolys,
-        ...elements
+        ...exclusionPolysRef.current,
+        ...drawElements
           .filter((item) => item.id !== ignoreId)
           .map((item) => elementPolygon(item)),
       ];
-      const moving = elements.find((element) => element.id === selectedId);
+      const moving = drawElements.find((element) => element.id === selectedIdRef.current);
       const moveFits =
         draggingRef.current && moving
-          ? elementFitsYard(moving, projection.outer, polysExcept(moving.id))
+          ? elementFitsYard(moving, projectionNow.outer, polysExcept(moving.id))
           : null;
       const ghostFits = ghost
         ? elementFitsYard(
             ghost,
-            projection.outer,
-            polysExcept(dragRef.current?.mode === "move" ? ghost.id : null),
+            projectionNow.outer,
+            polysExcept(null),
           )
         : null;
       try {
         drawFarmSimScene(ctx, {
-          outer: projection.outer,
-          exclusions: projection.exclusions,
-          elements,
+          outer: projectionNow.outer,
+          exclusions: projectionNow.exclusions,
+          elements: drawElements,
           camera,
           width: size.width,
           height: size.height,
           pxPerFt: PX_PER_FT,
-          selectedId,
+          selectedId: selectedIdRef.current,
           ghost,
           dragging: draggingRef.current,
           moveFits,
@@ -315,16 +447,7 @@ export function FarmSimYard({
       window.cancelAnimationFrame(frame);
       canvas.removeEventListener("wheel", onWheel);
     };
-  }, [
-    canvasRotationDeg,
-    elements,
-    exclusionPolys,
-    projection.exclusions,
-    projection.outer,
-    selectedId,
-    size.height,
-    size.width,
-  ]);
+  }, [size.height, size.width]);
 
   function canvasPoint(event: { clientX: number; clientY: number }): LocalPoint | null {
     const canvas = canvasRef.current;
@@ -457,23 +580,18 @@ export function FarmSimYard({
     if (!world) {
       return;
     }
-    const hit = [...elements].reverse().find((element) => hitElement(world, element));
+    const hit = [...elementsForDraw()]
+      .reverse()
+      .find((element) => hitElement(world, element));
     if (hit) {
-      dragRef.current = {
-        mode: "move",
-        id: hit.id,
-        offsetX: world.x - hit.xFt,
-        offsetY: world.y - hit.yFt,
-      };
-      draggingRef.current = true;
       onSelect(hit.id);
-      return;
     }
     dragRef.current = {
       mode: "pan",
       lastX: screen.x,
       lastY: screen.y,
       moved: false,
+      hitId: hit?.id ?? null,
     };
   }
 
@@ -516,21 +634,6 @@ export function FarmSimYard({
       };
       inertiaRef.current = { vx: dx, vy: dy };
       dragRef.current = { ...drag, lastX: screen.x, lastY: screen.y, moved: drag.moved || Math.hypot(dx, dy) > 3 };
-      return;
-    }
-    if (drag.mode === "move") {
-      const world = worldFromClient(event);
-      const current = elements.find((element) => element.id === drag.id);
-      if (!world || !current) {
-        return;
-      }
-      const next = {
-        ...current,
-        xFt: snapFeet(world.x - drag.offsetX),
-        yFt: snapFeet(world.y - drag.offsetY),
-      };
-      ghostRef.current = next;
-      updateElement(current.id, { xFt: next.xFt, yFt: next.yFt });
     }
   }
 
@@ -538,15 +641,16 @@ export function FarmSimYard({
     pointersRef.current.delete(event.pointerId);
     const drag = dragRef.current;
     if (drag?.mode === "pan" && !drag.moved) {
-      onSelect(null);
+      onSelect(drag.hitId);
     }
     if (pointersRef.current.size < 2 && drag?.mode === "pinch") {
       dragRef.current = null;
     } else if (pointersRef.current.size === 0) {
       dragRef.current = null;
     }
-    ghostRef.current = drag?.mode === "move" ? null : ghostRef.current;
-    draggingRef.current = false;
+    if (!joystickStickRef.current.active) {
+      draggingRef.current = false;
+    }
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
@@ -674,7 +778,7 @@ export function FarmSimYard({
         <div className="absolute left-2 top-[max(0.6rem,env(safe-area-inset-top))] z-10 flex items-center gap-2">
           <button
             type="button"
-            onClick={onExit}
+            onClick={() => persistAfterCommit(onExit)}
             className="min-h-11 min-w-11 rounded-full border border-line bg-slate/95 font-display text-xl text-offwhite"
             aria-label="Exit yard builder"
           >
@@ -727,7 +831,7 @@ export function FarmSimYard({
           </button>
           <button
             type="button"
-            onClick={onSave}
+            onClick={() => persistAfterCommit(onSave)}
             disabled={saving}
             className="min-h-9 rounded-lg bg-olive px-2 font-display text-[10px] uppercase tracking-[0.08em] text-offwhite disabled:opacity-70"
           >
@@ -735,7 +839,28 @@ export function FarmSimYard({
           </button>
         </div>
 
-        <div className="absolute inset-x-2 bottom-[max(0.6rem,env(safe-area-inset-bottom))] z-10 space-y-2">
+        {selected ? (
+          <div
+            className="absolute right-3 z-20"
+            style={{
+              bottom: `calc(${hudHeight}px + max(0.6rem, env(safe-area-inset-bottom)) + 12px)`,
+            }}
+          >
+            <YardJoystick
+              onDeflect={(dx, dy) => {
+                joystickStickRef.current = { dx, dy, active: true };
+              }}
+              onRelease={() => {
+                commitLivePose();
+              }}
+            />
+          </div>
+        ) : null}
+
+        <div
+          ref={hudRef}
+          className="absolute inset-x-2 bottom-[max(0.6rem,env(safe-area-inset-bottom))] z-10 space-y-2"
+        >
           {selected ? (
             <div className="rounded-2xl border border-line bg-slate/95 p-2 shadow-lg">
               <p className="truncate px-1 text-sm text-offwhite">
