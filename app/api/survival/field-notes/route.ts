@@ -3,6 +3,7 @@ import {
   addFieldNote,
   deleteFieldNote,
   listFieldNotes,
+  listPinnedSpots,
   validateFieldNoteInput,
 } from "@/lib/field-notes";
 import { getForagingCard } from "@/lib/foraging";
@@ -17,7 +18,13 @@ export async function GET(request: Request) {
   if ("error" in gate) {
     return gate.error;
   }
-  const plantSlug = new URL(request.url).searchParams.get("plantSlug")?.trim() ?? "";
+  const url = new URL(request.url);
+  const pinned = url.searchParams.get("pinned") === "1";
+  if (pinned) {
+    const spots = await listPinnedSpots(gate.userId);
+    return NextResponse.json({ spots });
+  }
+  const plantSlug = url.searchParams.get("plantSlug")?.trim() ?? "";
   if (!getForagingCard(plantSlug)) {
     return NextResponse.json({ error: "Unknown foraging plant." }, { status: 400 });
   }
@@ -69,5 +76,9 @@ export async function DELETE(request: Request) {
   const notes = getForagingCard(plantSlug)
     ? await listFieldNotes(gate.userId, plantSlug)
     : [];
-  return NextResponse.json({ notes });
+  const spots =
+    url.searchParams.get("pinned") === "1"
+      ? await listPinnedSpots(gate.userId)
+      : undefined;
+  return NextResponse.json(spots ? { notes, spots } : { notes });
 }

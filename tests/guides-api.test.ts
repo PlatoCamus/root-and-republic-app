@@ -22,11 +22,18 @@ describe("foraging and farming postgres stores", { skip: !databaseUrl }, () => {
   let userId = "";
 
   before(async () => {
-    const sql = readFileSync(
-      path.join(__dirname, "..", "migrations/007_foraging_farming_calendar.sql"),
-      "utf8",
-    );
-    await pool.query(sql);
+    for (const file of [
+      "001_init.sql",
+      "002_contact_marketing_profile.sql",
+      "004_yard_plans.sql",
+      "005_yard_exclusions_and_canvas.sql",
+      "006_canvas_rotation_and_shopping_list.sql",
+      "007_foraging_farming_calendar.sql",
+      "008_foraging_gps_pins.sql",
+    ]) {
+      const sql = readFileSync(path.join(__dirname, "..", "migrations", file), "utf8");
+      await pool.query(sql);
+    }
     const user = await pool.query<{ id: string }>(
       `INSERT INTO users (email, password_hash)
        VALUES ($1, $2)
