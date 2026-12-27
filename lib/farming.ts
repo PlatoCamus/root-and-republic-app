@@ -1,9 +1,20 @@
+export type GrowCardCategory = "backyard" | "apothecary";
+
+export const FARMING_FILTERS = [
+  "All",
+  "Backyard Crops",
+  "Apothecary Herbs",
+] as const;
+
+export type FarmingFilter = (typeof FARMING_FILTERS)[number];
+
 export type GrowCard = {
   slug: string;
   commonName: string;
   scientificName: string;
   recipeSlugs: string[];
   recipeBadge: string;
+  categories: GrowCardCategory[];
   plate: {
     src: string;
     alt: string;
@@ -28,7 +39,50 @@ export type GrowCard = {
   };
 };
 
-export const GROW_CARDS: GrowCard[] = [
+type GrowCardInput = Omit<GrowCard, "categories">;
+
+const BACKYARD_GUIDE_SLUGS = new Set([
+  "tomatoes",
+  "sweet-corn",
+  "potatoes",
+  "bell-peppers",
+  "green-beans",
+  "zucchini-squash",
+  "cucumbers",
+  "lettuce",
+  "carrots",
+  "strawberries",
+  "yellow-onion",
+  "garlic",
+]);
+
+const APOTHECARY_GUIDE_SLUGS = new Set([
+  "calendula",
+  "peppermint",
+  "lemon-balm",
+  "thyme",
+  "german-chamomile",
+  "fennel",
+  "horseradish",
+  "garlic",
+  "yellow-onion",
+  "cayenne-pepper",
+  "ginger",
+  "turmeric",
+]);
+
+function categoriesForSlug(slug: string): GrowCardCategory[] {
+  const categories: GrowCardCategory[] = [];
+  if (BACKYARD_GUIDE_SLUGS.has(slug)) {
+    categories.push("backyard");
+  }
+  if (APOTHECARY_GUIDE_SLUGS.has(slug)) {
+    categories.push("apothecary");
+  }
+  return categories;
+}
+
+const GROW_CARD_DEFS: GrowCardInput[] = [
   {
     slug: "calendula",
     commonName: "Calendula",
@@ -414,7 +468,332 @@ export const GROW_CARDS: GrowCard[] = [
       fallPlanted: false,
     },
   },
+  {
+    slug: "tomatoes",
+    commonName: "Tomatoes",
+    scientificName: "Solanum lycopersicum",
+    recipeSlugs: [],
+    recipeBadge: "Backyard Crop",
+    plate: {
+      src: "/images/farming/tomato-plate.jpg",
+      alt: "Blanco botanical plate of Solanum lycopersicum",
+      caption:
+        "Francisco Manuel Blanco, Flora de Filipinas (1880–1883) · Public domain",
+    },
+    zones: "5–11 (Annual)",
+    sun: "Full Sun (6+ hrs)",
+    spacing: "24–36 in apart",
+    harvestDaysLabel: "60–85 days after transplant",
+    whenToPlant:
+      "Start seed indoors 6–8 weeks before the last spring frost. Transplant outdoors 1–2 weeks after that frost, once nights stay above 50°F.",
+    soilAndWater:
+      "Deep, fertile, well-drained soil. Water 1–2 inches per week at the base; keep foliage dry.",
+    care: "Stake, cage, or trellis plants. Pinch suckers on indeterminate vines and mulch to steady moisture.",
+    harvestAndYield:
+      "Pick fruit when fully colored and slightly soft. A healthy plant yields 10–15 pounds over the season.",
+    frost: {
+      plantWeeksFromLastSpringFrost: 2,
+      plantWindowDays: 14,
+      daysToHarvest: 75,
+      harvestWindowDays: 45,
+      growthDurationDays: 75,
+      fallPlanted: false,
+    },
+  },
+  {
+    slug: "sweet-corn",
+    commonName: "Sweet Corn",
+    scientificName: "Zea mays",
+    recipeSlugs: [],
+    recipeBadge: "Backyard Crop",
+    plate: {
+      src: "/images/farming/corn-plate.jpg",
+      alt: "Köhler botanical plate of Zea mays",
+      caption:
+        "Köhler's Medizinal-Pflanzen, Vol. 3, Plate 78 (1897) · Public domain",
+    },
+    zones: "4–9 (Annual)",
+    sun: "Full Sun (6+ hrs)",
+    spacing: "8–12 in apart in blocks",
+    harvestDaysLabel: "70–90 days",
+    whenToPlant:
+      "Direct sow 1–2 weeks after the last spring frost, once soil is at least 60°F. Plant in blocks rather than a single row so ears fill well.",
+    soilAndWater:
+      "Rich soil with steady moisture. Water deeply during tasseling and ear fill — about 1–1½ inches per week.",
+    care: "Side-dress with compost when plants are knee-high. Keep weeds down while stalks are young.",
+    harvestAndYield:
+      "Harvest when silks brown and a pierced kernel spurts milky juice. Eat or freeze the same day. Expect 1–2 ears per stalk.",
+    frost: {
+      plantWeeksFromLastSpringFrost: 2,
+      plantWindowDays: 21,
+      daysToHarvest: 80,
+      harvestWindowDays: 14,
+      growthDurationDays: 80,
+      fallPlanted: false,
+    },
+  },
+  {
+    slug: "potatoes",
+    commonName: "Potatoes",
+    scientificName: "Solanum tuberosum",
+    recipeSlugs: [],
+    recipeBadge: "Backyard Crop",
+    plate: {
+      src: "/images/farming/potato-plate.jpg",
+      alt: "1847 botanical plate of Solanum tuberosum",
+      caption:
+        "Peter Good, The Family Flora and Materia Medica Botanica (1847) · Public domain",
+    },
+    zones: "3–10 (Annual)",
+    sun: "Full Sun (6+ hrs)",
+    spacing: "12 in apart",
+    harvestDaysLabel: "90–120 days",
+    whenToPlant:
+      "Plant seed pieces 2–4 weeks before the last spring frost, as soon as the soil can be worked. In hot climates, a late-summer planting can mature before frost.",
+    soilAndWater:
+      "Loose, slightly acidic soil. Keep evenly moist; drought then a flood causes knobby tubers.",
+    care: "Hill soil or straw around stems as plants grow so tubers stay covered and green-free.",
+    harvestAndYield:
+      "Harvest new potatoes after bloom, or wait until tops die back for storage tubers. Cure in a dark, airy place. A 10-foot row can yield 10–15 pounds.",
+    frost: {
+      plantWeeksFromLastSpringFrost: -3,
+      plantWindowDays: 21,
+      daysToHarvest: 100,
+      harvestWindowDays: 21,
+      growthDurationDays: 100,
+      fallPlanted: false,
+    },
+  },
+  {
+    slug: "bell-peppers",
+    commonName: "Bell Peppers",
+    scientificName: "Capsicum annuum",
+    recipeSlugs: [],
+    recipeBadge: "Backyard Crop",
+    plate: {
+      src: "/images/farming/pepper-plate.jpg",
+      alt: "Blanco botanical plate of Capsicum tetragonum",
+      caption:
+        "Francisco Manuel Blanco, Flora de Filipinas (1880–1883) · Public domain",
+    },
+    zones: "5–11 (Annual)",
+    sun: "Full Sun (6+ hrs)",
+    spacing: "18 in apart",
+    harvestDaysLabel: "65–80 days after transplant",
+    whenToPlant:
+      "Start seed indoors 8–10 weeks before the last spring frost. Transplant 1–2 weeks after that frost, once soil is warm.",
+    soilAndWater:
+      "Warm, well-drained soil. Water deeply once or twice a week; uneven moisture causes blossom-end rot.",
+    care: "Stake plants if they load up. A light mulch keeps roots cool and soil moisture even.",
+    harvestAndYield:
+      "Pick green bells when full size, or wait for red, yellow, or orange ripe fruit. Each plant yields 6–10 peppers.",
+    frost: {
+      plantWeeksFromLastSpringFrost: 2,
+      plantWindowDays: 14,
+      daysToHarvest: 75,
+      harvestWindowDays: 40,
+      growthDurationDays: 75,
+      fallPlanted: false,
+    },
+  },
+  {
+    slug: "green-beans",
+    commonName: "Green Beans",
+    scientificName: "Phaseolus vulgaris",
+    recipeSlugs: [],
+    recipeBadge: "Backyard Crop",
+    plate: {
+      src: "/images/farming/beans-plate.jpg",
+      alt: "Millspaugh botanical plate of Phaseolus vulgaris",
+      caption:
+        "Charles F. Millspaugh, American Medicinal Plants, Plate 51 (1887) · Public domain",
+    },
+    zones: "3–10 (Annual)",
+    sun: "Full Sun (6+ hrs)",
+    spacing: "4–6 in apart",
+    harvestDaysLabel: "50–60 days",
+    whenToPlant:
+      "Direct sow after the last spring frost, once soil is 60°F or warmer. Succession-sow every 2–3 weeks until midsummer.",
+    soilAndWater:
+      "Average, well-drained soil. Water 1 inch per week; avoid wetting leaves late in the day.",
+    care: "Give pole types a trellis. Pick often so plants keep flowering.",
+    harvestAndYield:
+      "Harvest pods when firm and before seeds bulge. A 10-foot row yields several pounds over repeated pickings.",
+    frost: {
+      plantWeeksFromLastSpringFrost: 1,
+      plantWindowDays: 21,
+      daysToHarvest: 55,
+      harvestWindowDays: 21,
+      growthDurationDays: 55,
+      fallPlanted: false,
+    },
+  },
+  {
+    slug: "zucchini-squash",
+    commonName: "Zucchini / Squash",
+    scientificName: "Cucurbita pepo",
+    recipeSlugs: [],
+    recipeBadge: "Backyard Crop",
+    plate: {
+      src: "/images/farming/squash-plate.jpg",
+      alt: "Descourtilz botanical plate of Cucurbita pepo",
+      caption:
+        "Descourtilz, Flore médicale des Antilles, Plate 322 (1827) · Public domain",
+    },
+    zones: "3–10 (Annual)",
+    sun: "Full Sun (6+ hrs)",
+    spacing: "24–36 in apart",
+    harvestDaysLabel: "45–55 days",
+    whenToPlant:
+      "Direct sow or transplant 1 week after the last spring frost, once soil is warm. A second sowing in midsummer can extend the harvest.",
+    soilAndWater:
+      "Rich soil with compost. Water deeply at the base 1–2 inches per week.",
+    care: "Give vines room. Watch for squash bugs and vine borers; harvest fruit while small to keep plants producing.",
+    harvestAndYield:
+      "Cut zucchini at 6–8 inches. One or two plants often feed a household through summer.",
+    frost: {
+      plantWeeksFromLastSpringFrost: 1,
+      plantWindowDays: 21,
+      daysToHarvest: 50,
+      harvestWindowDays: 40,
+      growthDurationDays: 50,
+      fallPlanted: false,
+    },
+  },
+  {
+    slug: "cucumbers",
+    commonName: "Cucumbers",
+    scientificName: "Cucumis sativus",
+    recipeSlugs: [],
+    recipeBadge: "Backyard Crop",
+    plate: {
+      src: "/images/farming/cucumber-plate.jpg",
+      alt: "Thomé botanical plate of Cucumis sativus",
+      caption:
+        "Otto Wilhelm Thomé, Flora von Deutschland, Österreich und der Schweiz (1885) · Public domain",
+    },
+    zones: "4–11 (Annual)",
+    sun: "Full Sun (6+ hrs)",
+    spacing: "12 in apart on a trellis",
+    harvestDaysLabel: "50–70 days",
+    whenToPlant:
+      "Direct sow 1–2 weeks after the last spring frost, once soil is 70°F. Transplants also work if roots are not disturbed.",
+    soilAndWater:
+      "Fertile, well-drained soil. Keep evenly moist — drought makes fruit bitter.",
+    care: "Trellis vines to save space and keep fruit clean. Pick every day or two.",
+    harvestAndYield:
+      "Harvest slicing cucumbers at 6–8 inches and picklers smaller. Each vine can yield 10 or more fruits.",
+    frost: {
+      plantWeeksFromLastSpringFrost: 2,
+      plantWindowDays: 14,
+      daysToHarvest: 55,
+      harvestWindowDays: 30,
+      growthDurationDays: 55,
+      fallPlanted: false,
+    },
+  },
+  {
+    slug: "lettuce",
+    commonName: "Lettuce",
+    scientificName: "Lactuca sativa",
+    recipeSlugs: [],
+    recipeBadge: "Backyard Crop",
+    plate: {
+      src: "/images/farming/lettuce-plate.jpg",
+      alt: "Krauss botanical plate of Lactuca sativa",
+      caption:
+        "J.C. Krauss, Afbeeldingen der Artseny-Gewassen, Tafel 365 (1800) · Public domain",
+    },
+    zones: "2–11 (Cool-season annual)",
+    sun: "Full Sun to Part Shade",
+    spacing: "6–8 in apart",
+    harvestDaysLabel: "30–60 days",
+    whenToPlant:
+      "Direct sow 2–4 weeks before the last spring frost. Sow again in late summer, 6–8 weeks before the first fall frost, for a cool-weather crop.",
+    soilAndWater:
+      "Fine, fertile soil. Keep evenly moist; drought makes leaves bitter and plants bolt.",
+    care: "Give afternoon shade in warm spells. Harvest outer leaves to keep plants producing.",
+    harvestAndYield:
+      "Cut leaf lettuce as needed, or harvest heads when firm. A 4-foot row can supply salads for weeks.",
+    frost: {
+      plantWeeksFromLastSpringFrost: -3,
+      plantWindowDays: 21,
+      daysToHarvest: 45,
+      harvestWindowDays: 21,
+      growthDurationDays: 45,
+      fallPlanted: false,
+    },
+  },
+  {
+    slug: "carrots",
+    commonName: "Carrots",
+    scientificName: "Daucus carota subsp. sativus",
+    recipeSlugs: [],
+    recipeBadge: "Backyard Crop",
+    plate: {
+      src: "/images/farming/carrot-plate.jpg",
+      alt: "Thomé botanical plate of Daucus carota",
+      caption:
+        "Otto Wilhelm Thomé, Flora von Deutschland, Österreich und der Schweiz (1885) · Public domain",
+    },
+    zones: "3–10 (Biennial grown as annual)",
+    sun: "Full Sun (6+ hrs)",
+    spacing: "2–3 in apart",
+    harvestDaysLabel: "60–80 days",
+    whenToPlant:
+      "Direct sow 2–3 weeks before the last spring frost. A second sowing in midsummer matures in cool fall weather.",
+    soilAndWater:
+      "Deep, stone-free, loose soil. Keep evenly moist until germination, which can take 2–3 weeks.",
+    care: "Thin seedlings so roots can size up. Mulch lightly to keep the soil from crusting.",
+    harvestAndYield:
+      "Pull when roots reach usable size. Flavor sweetens after a light frost. A 10-foot row yields several pounds.",
+    frost: {
+      plantWeeksFromLastSpringFrost: -2,
+      plantWindowDays: 21,
+      daysToHarvest: 70,
+      harvestWindowDays: 30,
+      growthDurationDays: 70,
+      fallPlanted: false,
+    },
+  },
+  {
+    slug: "strawberries",
+    commonName: "Strawberries",
+    scientificName: "Fragaria × ananassa",
+    recipeSlugs: [],
+    recipeBadge: "Backyard Crop",
+    plate: {
+      src: "/images/farming/strawberry-plate.jpg",
+      alt: "Thomé botanical plate of Fragaria vesca",
+      caption:
+        "Otto Wilhelm Thomé, Flora von Deutschland, Österreich und der Schweiz (1885), Fragaria vesca plate · Public domain",
+    },
+    zones: "3–10 (Perennial)",
+    sun: "Full Sun (6+ hrs)",
+    spacing: "12–18 in apart",
+    harvestDaysLabel: "90–120 days for day-neutral types",
+    whenToPlant:
+      "Set dormant crowns or plugs 1–2 weeks before the last spring frost, with the crown at soil level. Day-neutral plants can fruit the first summer.",
+    soilAndWater:
+      "Slightly acidic, well-drained soil rich in compost. Water 1 inch per week; keep fruit off wet soil with straw mulch.",
+    care: "Remove runners on day-neutral plants if you want larger berries. Renovate June-bearing beds after harvest.",
+    harvestAndYield:
+      "Pick fully red berries with the cap on. A 10-foot row can yield several quarts across the fruiting window.",
+    frost: {
+      plantWeeksFromLastSpringFrost: -1,
+      plantWindowDays: 21,
+      daysToHarvest: 100,
+      harvestWindowDays: 45,
+      growthDurationDays: 100,
+      fallPlanted: false,
+    },
+  },
 ];
+
+export const GROW_CARDS: GrowCard[] = GROW_CARD_DEFS.map((card) => ({
+  ...card,
+  categories: categoriesForSlug(card.slug),
+}));
 
 export function getGrowCard(slug: string): GrowCard | undefined {
   return GROW_CARDS.find((card) => card.slug === slug);
@@ -425,10 +804,29 @@ export function growCardMatchesQuery(card: GrowCard, query: string): boolean {
   if (!needle) {
     return true;
   }
-  return [card.commonName, card.scientificName, card.recipeBadge, card.zones]
+  return [
+    card.commonName,
+    card.scientificName,
+    card.recipeBadge,
+    card.zones,
+    ...card.categories,
+  ]
     .join(" ")
     .toLowerCase()
     .includes(needle);
+}
+
+export function growCardMatchesFilter(
+  card: GrowCard,
+  filter: FarmingFilter,
+): boolean {
+  if (filter === "All") {
+    return true;
+  }
+  if (filter === "Backyard Crops") {
+    return card.categories.includes("backyard");
+  }
+  return card.categories.includes("apothecary");
 }
 
 export const GROW_CARD_SLUGS = GROW_CARDS.map((card) => card.slug);

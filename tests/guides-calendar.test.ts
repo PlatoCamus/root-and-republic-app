@@ -56,23 +56,23 @@ describe("apothecary source tags", () => {
   });
 
   it("includes the twelve growable apothecary crops", () => {
-    assert.deepEqual(
-      GROW_CARDS.map((card) => card.slug),
-      [
-        "calendula",
-        "peppermint",
-        "lemon-balm",
-        "thyme",
-        "german-chamomile",
-        "fennel",
-        "horseradish",
-        "garlic",
-        "yellow-onion",
-        "cayenne-pepper",
-        "ginger",
-        "turmeric",
-      ],
-    );
+    const slugs = GROW_CARDS.map((card) => card.slug);
+    for (const slug of [
+      "calendula",
+      "peppermint",
+      "lemon-balm",
+      "thyme",
+      "german-chamomile",
+      "fennel",
+      "horseradish",
+      "garlic",
+      "yellow-onion",
+      "cayenne-pepper",
+      "ginger",
+      "turmeric",
+    ]) {
+      assert.equal(slugs.includes(slug), true, slug);
+    }
     assert.equal(getGrowCard("garlic")?.frost.fallPlanted, true);
   });
 

@@ -54,13 +54,38 @@ export async function addPlannedCrop(
   userId: string,
   cropSlug: string,
 ): Promise<PlannedCropPayload[]> {
+  return addPlannedCrops(userId, [cropSlug]);
+}
+
+export async function addPlannedCrops(
+  userId: string,
+  cropSlugs: string[],
+): Promise<PlannedCropPayload[]> {
+  const unique = [...new Set(cropSlugs.filter((slug) => isGrowCardSlug(slug)))];
+  if (unique.length === 0) {
+    return listPlannedCrops(userId);
+  }
   await query(
     `INSERT INTO planned_crops (user_id, crop_slug)
-     VALUES ($1, $2)
+     SELECT $1, slug
+     FROM unnest($2::text[]) AS slug
      ON CONFLICT (user_id, crop_slug) DO NOTHING`,
-    [userId, cropSlug],
+    [userId, unique],
   );
   return listPlannedCrops(userId);
+}
+
+export function plannedCropSlugsFromBody(body: unknown): string[] {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return [];
+  }
+  const record = body as { cropSlug?: unknown; cropSlugs?: unknown };
+  const listed = Array.isArray(record.cropSlugs)
+    ? record.cropSlugs.map((value) => String(value ?? "").trim()).filter(Boolean)
+    : [];
+  const single =
+    typeof record.cropSlug === "string" ? record.cropSlug.trim() : "";
+  return [...new Set([...(single ? [single] : []), ...listed])];
 }
 
 export async function removePlannedCrop(

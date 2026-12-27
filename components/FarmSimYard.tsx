@@ -28,6 +28,18 @@ import {
   farmSimRotationTarget,
   plantPickerCrops,
 } from "@/lib/farm-sim-ui";
+import { getGrowCard } from "@/lib/farming";
+import {
+  fetchPlannedCropSlugs,
+  postPlannedCrops,
+} from "@/lib/planned-crops-client";
+import {
+  bedIsOnCalendar,
+  calendarActionLabel,
+  cropNamesForSlugs,
+  formatAddedToCalendarNote,
+  growCardSlugsForBed,
+} from "@/lib/yard-calendar";
 import {
   growCardSlugForCrop,
   isPlantableKind,
@@ -139,6 +151,8 @@ export function FarmSimYard({
   const [plantTab, setPlantTab] = useState<PlantCropTab>(defaultPlantCropTab());
   const [addToCalendar, setAddToCalendar] = useState(true);
   const [calendarNote, setCalendarNote] = useState("");
+  const [plannedSlugs, setPlannedSlugs] = useState<string[]>([]);
+  const [calendarBusy, setCalendarBusy] = useState(false);
   const [placeNote, setPlaceNote] = useState("");
   const [, setTick] = useState(0);
 
@@ -151,6 +165,8 @@ export function FarmSimYard({
     [points, exclusions],
   );
   const selected = elements.find((element) => element.id === selectedId) ?? null;
+  const selectedCalendarSlugs = selected ? growCardSlugsForBed(selected) : [];
+  const selectedOnCalendar = bedIsOnCalendar(selectedCalendarSlugs, plannedSlugs);
   const exclusionPolys = projection.exclusions.map((zone) => zone.localPoints);
   const elementsRef = useRef(elements);
   const selectedIdRef = useRef(selectedId);
@@ -337,7 +353,26 @@ export function FarmSimYard({
         commitLivePose();
       }
     }
+    setCalendarNote("");
   }, [selectedId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadPlanned() {
+      try {
+        const slugs = await fetchPlannedCropSlugs();
+        if (!cancelled) {
+          setPlannedSlugs(slugs);
+        }
+      } catch {
+        // The calendar button stays available if the list cannot load.
+      }
+    }
+    void loadPlanned();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     resetPointerState();
@@ -739,16 +774,19 @@ export function FarmSimYard({
     const slug = growCardSlugForCrop(crop);
     if (addToCalendar && slug) {
       try {
-        const response = await fetch("/api/farming/planned-crops", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ cropSlug: slug }),
-        });
-        setCalendarNote(
-          response.ok
-            ? `${slug.replace(/-/g, " ")} added to the planting calendar.`
-            : "Could not add that crop to the planting calendar.",
-        );
+        const result = await postPlannedCrops([slug]);
+        if (result.ok) {
+          setPlannedSlugs(result.slugs);
+          setCalendarNote(
+            formatAddedToCalendarNote([
+              getGrowCard(slug)?.commonName ?? slug.replace(/-/g, " "),
+            ]),
+          );
+        } else {
+          setCalendarNote(
+            result.error || "Could not add that crop to the planting calendar.",
+          );
+        }
       } catch {
         setCalendarNote("Could not add that crop to the planting calendar.");
       }
@@ -759,6 +797,30 @@ export function FarmSimYard({
     }
     setPlantOpen(false);
     resetPointerState();
+  }
+
+  async function addSelectedBedToCalendar() {
+    if (!selected || selectedCalendarSlugs.length === 0 || selectedOnCalendar) {
+      return;
+    }
+    setCalendarBusy(true);
+    try {
+      const result = await postPlannedCrops(selectedCalendarSlugs);
+      if (!result.ok) {
+        setCalendarNote(
+          result.error || "Could not add those crops to the planting calendar.",
+        );
+        return;
+      }
+      setPlannedSlugs(result.slugs);
+      setCalendarNote(
+        formatAddedToCalendarNote(cropNamesForSlugs(selectedCalendarSlugs)),
+      );
+    } catch {
+      setCalendarNote("Could not add those crops to the planting calendar.");
+    } finally {
+      setCalendarBusy(false);
+    }
   }
 
   const pickerCrops = plantPickerCrops(plantTab);
@@ -915,6 +977,25 @@ export function FarmSimYard({
                   Delete
                 </button>
               </div>
+              {selectedCalendarSlugs.length > 0 ? (
+                <button
+                  type="button"
+                  disabled={calendarBusy || selectedOnCalendar}
+                  onClick={() => void addSelectedBedToCalendar()}
+                  className={`mt-1 min-h-10 w-full rounded-lg font-display text-[10px] uppercase tracking-[0.1em] ${
+                    selectedOnCalendar
+                      ? "border border-brass bg-olive/40 text-brass"
+                      : "bg-olive text-offwhite ring-1 ring-brass"
+                  } disabled:opacity-80`}
+                >
+                  {calendarBusy
+                    ? "Adding"
+                    : calendarActionLabel(selectedOnCalendar)}
+                </button>
+              ) : null}
+              {calendarNote && !plantOpen ? (
+                <p className="mt-1 px-1 text-xs text-muted">{calendarNote}</p>
+              ) : null}
               {plantOpen && isPlantableKind(selected.kind) ? (
                 <div className="mt-2 max-h-52 overflow-y-auto">
                   <div className="mb-2 grid grid-cols-2 gap-1 rounded-full border border-line bg-recessed p-1">

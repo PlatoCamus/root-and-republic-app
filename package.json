@@ -10,7 +10,7 @@
     "build": "next build",
     "start": "node scripts/migrate.mjs && next start -H 0.0.0.0 -p ${PORT:-3000}",
     "lint": "eslint",
-    "test": "tsx --test tests/*.test.ts",
+    "test": "tsx --test --test-concurrency=1 tests/*.test.ts",
     "db:migrate": "node scripts/migrate.mjs"
   },
   "dependencies": {
