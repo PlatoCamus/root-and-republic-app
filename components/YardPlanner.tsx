@@ -339,6 +339,42 @@ export function YardPlanner({ defaultAddress }: YardPlannerProps) {
     }
   }
 
+  async function resetYard(): Promise<{ ok: boolean; error?: string }> {
+    try {
+      const response = await fetch("/api/planner/yard", { method: "DELETE" });
+      const payload = (await response.json()) as { error?: string };
+      if (!response.ok) {
+        return {
+          ok: false,
+          error: payload.error || "Could not remove the saved yard.",
+        };
+      }
+      setAddress(defaultAddress);
+      setCenter(DEFAULT_CENTER);
+      setPoints([]);
+      setExclusions([]);
+      setElements([]);
+      setCanvasRotationDeg(0);
+      setView("map");
+      setBuilderOpen(false);
+      setTraceMode("detect");
+      setLotPreset("quarter");
+      setSelectedId(null);
+      setStatus("");
+      setError("");
+      setLookingUp(false);
+      setLocating(false);
+      setDetecting(false);
+      setSaving(false);
+      if (defaultAddress) {
+        await lookupAddress(defaultAddress, true);
+      }
+      return { ok: true };
+    } catch {
+      return { ok: false, error: "Could not remove the saved yard." };
+    }
+  }
+
   function onLookup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void lookupAddress(address);
@@ -431,6 +467,7 @@ export function YardPlanner({ defaultAddress }: YardPlannerProps) {
           setBuilderOpen(true);
           setError("");
         }}
+        onStartOver={resetYard}
       />
     );
   }
