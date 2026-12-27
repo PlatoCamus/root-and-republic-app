@@ -4,6 +4,8 @@ export const PROTECTED_APP_PATHS = [
   "/planner",
   "/guides",
   "/apothecary",
+  "/survival",
+  "/farming",
 ] as const;
 
 export type AppPath =

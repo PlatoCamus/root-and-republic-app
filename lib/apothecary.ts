@@ -18,6 +18,10 @@ export type DurationMonths = (typeof DURATION_OPTIONS)[number];
 export const EDUCATIONAL_DISCLAIMER =
   "Traditional folk herbalism reference for educational purposes only—not medical advice. Consult a qualified healthcare professional before use, especially if pregnant, nursing, taking medications, or giving to children.";
 
+export const INGREDIENT_SOURCES = ["forageable", "growable", "pantry"] as const;
+export type IngredientSource = (typeof INGREDIENT_SOURCES)[number];
+export type GuideType = "foraging" | "farming";
+
 export type RecipeIngredient = {
   name: string;
   amount: number;
@@ -25,6 +29,9 @@ export type RecipeIngredient = {
   shoppingName?: string;
   container?: boolean;
   note?: string;
+  source?: IngredientSource;
+  guideSlug?: string;
+  guideType?: GuideType;
 };
 
 export type ScaledIngredient = RecipeIngredient & {
@@ -277,15 +284,45 @@ export const APOTHECARY_RECIPES: ApothecaryRecipe[] = [
       "Skip or dilute for anyone with a garlic, onion, or nightshade sensitivity.",
     ],
     ingredients: [
-      { name: "Fresh ginger, grated", amount: 1, unit: "cup" },
-      { name: "Fresh horseradish, grated", amount: 1, unit: "cup" },
-      { name: "Yellow onion, chopped", amount: 2, unit: "medium onions" },
-      { name: "Garlic cloves, chopped", amount: 20, unit: "cloves" },
-      { name: "Lemons, sliced", amount: 2, unit: "lemons" },
-      { name: "Fresh turmeric, grated (or 1 tbsp dried)", amount: 2, unit: "tbsp" },
-      { name: "Cayenne powder", amount: 2, unit: "tsp" },
-      { name: "Raw apple cider vinegar", amount: 8, unit: "cups" },
-      { name: "Raw honey", amount: 1, unit: "cup" },
+      { name: "Fresh ginger, grated", amount: 1, unit: "cup",
+        source: "growable",
+        guideSlug: "ginger",
+        guideType: "farming",
+      },
+      { name: "Fresh horseradish, grated", amount: 1, unit: "cup",
+        source: "growable",
+        guideSlug: "horseradish",
+        guideType: "farming",
+      },
+      { name: "Yellow onion, chopped", amount: 2, unit: "medium onions",
+        source: "growable",
+        guideSlug: "yellow-onion",
+        guideType: "farming",
+      },
+      { name: "Garlic cloves, chopped", amount: 20, unit: "cloves",
+        source: "growable",
+        guideSlug: "garlic",
+        guideType: "farming",
+      },
+      { name: "Lemons, sliced", amount: 2, unit: "lemons",
+        source: "pantry",
+      },
+      { name: "Fresh turmeric, grated (or 1 tbsp dried)", amount: 2, unit: "tbsp",
+        source: "growable",
+        guideSlug: "turmeric",
+        guideType: "farming",
+      },
+      { name: "Cayenne powder", amount: 2, unit: "tsp",
+        source: "growable",
+        guideSlug: "cayenne-pepper",
+        guideType: "farming",
+      },
+      { name: "Raw apple cider vinegar", amount: 8, unit: "cups",
+        source: "pantry",
+      },
+      { name: "Raw honey", amount: 1, unit: "cup",
+        source: "pantry",
+      },
       {
         name: "Quart mason jars with lids",
         amount: 2,
@@ -323,13 +360,23 @@ export const APOTHECARY_RECIPES: ApothecaryRecipe[] = [
       "Harvest or buy elderflower only; do not use raw elder leaves, stems, or unripe berries.",
     ],
     ingredients: [
-      { name: "Dried nettle leaf", amount: 2, unit: "oz" },
-      { name: "Dried elderflower", amount: 2, unit: "oz" },
+      { name: "Dried nettle leaf", amount: 2, unit: "oz",
+        source: "forageable",
+        guideSlug: "stinging-nettle",
+        guideType: "foraging",
+      },
+      { name: "Dried elderflower", amount: 2, unit: "oz",
+        source: "forageable",
+        guideSlug: "american-elderberry",
+        guideType: "foraging",
+      },
       {
         name: "80-proof vodka or brandy (alcohol method)",
         amount: 4,
         unit: "cups",
         note: "For an alcohol-free glycerite, use 3 cups vegetable glycerin plus 1 cup distilled water instead.",
+      
+        source: "pantry",
       },
       {
         name: "2 oz amber dropper bottles",
@@ -365,9 +412,19 @@ export const APOTHECARY_RECIPES: ApothecaryRecipe[] = [
       "Willow bark can upset the stomach; take with food and stop if irritation occurs.",
     ],
     ingredients: [
-      { name: "Dried white willow bark, cut", amount: 2, unit: "oz" },
-      { name: "Dried ginger root, cut", amount: 1, unit: "oz" },
-      { name: "80-proof vodka or brandy", amount: 3, unit: "cups" },
+      { name: "Dried white willow bark, cut", amount: 2, unit: "oz",
+        source: "forageable",
+        guideSlug: "white-willow-bark",
+        guideType: "foraging",
+      },
+      { name: "Dried ginger root, cut", amount: 1, unit: "oz",
+        source: "growable",
+        guideSlug: "ginger",
+        guideType: "farming",
+      },
+      { name: "80-proof vodka or brandy", amount: 3, unit: "cups",
+        source: "pantry",
+      },
       {
         name: "2 oz amber dropper bottles",
         amount: 3,
@@ -403,12 +460,28 @@ export const APOTHECARY_RECIPES: ApothecaryRecipe[] = [
       "This is a traditional food syrup, not a treatment for influenza or other illness.",
     ],
     ingredients: [
-      { name: "Dried elderberries", amount: 1, unit: "cup" },
-      { name: "Water", amount: 4, unit: "cups" },
-      { name: "Fresh ginger, sliced", amount: 2, unit: "tbsp" },
-      { name: "Cinnamon sticks", amount: 2, unit: "cinnamon sticks" },
-      { name: "Whole cloves", amount: 1, unit: "tsp" },
-      { name: "Raw honey", amount: 1, unit: "cup" },
+      { name: "Dried elderberries", amount: 1, unit: "cup",
+        source: "forageable",
+        guideSlug: "american-elderberry",
+        guideType: "foraging",
+      },
+      { name: "Water", amount: 4, unit: "cups",
+        source: "pantry",
+      },
+      { name: "Fresh ginger, sliced", amount: 2, unit: "tbsp",
+        source: "growable",
+        guideSlug: "ginger",
+        guideType: "farming",
+      },
+      { name: "Cinnamon sticks", amount: 2, unit: "cinnamon sticks",
+        source: "pantry",
+      },
+      { name: "Whole cloves", amount: 1, unit: "tsp",
+        source: "pantry",
+      },
+      { name: "Raw honey", amount: 1, unit: "cup",
+        source: "pantry",
+      },
       {
         name: "Pint mason jars or 8 oz jars",
         amount: 2,
@@ -444,10 +517,22 @@ export const APOTHECARY_RECIPES: ApothecaryRecipe[] = [
       "This salve is a traditional topical, not a treatment for infection.",
     ],
     ingredients: [
-      { name: "Dried calendula flowers", amount: 1, unit: "oz" },
-      { name: "Dried plantain leaf", amount: 1, unit: "oz" },
-      { name: "Olive oil", amount: 2, unit: "cups" },
-      { name: "Beeswax pastilles", amount: 1, unit: "oz" },
+      { name: "Dried calendula flowers", amount: 1, unit: "oz",
+        source: "growable",
+        guideSlug: "calendula",
+        guideType: "farming",
+      },
+      { name: "Dried plantain leaf", amount: 1, unit: "oz",
+        source: "forageable",
+        guideSlug: "plantain-leaf",
+        guideType: "foraging",
+      },
+      { name: "Olive oil", amount: 2, unit: "cups",
+        source: "pantry",
+      },
+      { name: "Beeswax pastilles", amount: 1, unit: "oz",
+        source: "pantry",
+      },
       {
         name: "2 oz tins or jars",
         amount: 4,
@@ -481,10 +566,24 @@ export const APOTHECARY_RECIPES: ApothecaryRecipe[] = [
       "Seek care for severe or persistent abdominal pain.",
     ],
     ingredients: [
-      { name: "Dried peppermint leaf", amount: 1, unit: "oz" },
-      { name: "Dried ginger root", amount: 1, unit: "oz" },
-      { name: "Fennel seed, lightly crushed", amount: 1, unit: "oz" },
-      { name: "80-proof vodka or brandy", amount: 3, unit: "cups" },
+      { name: "Dried peppermint leaf", amount: 1, unit: "oz",
+        source: "growable",
+        guideSlug: "peppermint",
+        guideType: "farming",
+      },
+      { name: "Dried ginger root", amount: 1, unit: "oz",
+        source: "growable",
+        guideSlug: "ginger",
+        guideType: "farming",
+      },
+      { name: "Fennel seed, lightly crushed", amount: 1, unit: "oz",
+        source: "growable",
+        guideSlug: "fennel",
+        guideType: "farming",
+      },
+      { name: "80-proof vodka or brandy", amount: 3, unit: "cups",
+        source: "pantry",
+      },
       {
         name: "2 oz amber dropper bottles",
         amount: 3,
@@ -519,9 +618,19 @@ export const APOTHECARY_RECIPES: ApothecaryRecipe[] = [
       "Do not drive if the blend makes you drowsy.",
     ],
     ingredients: [
-      { name: "Dried chamomile flowers", amount: 1.5, unit: "oz" },
-      { name: "Dried lemon balm leaf", amount: 1.5, unit: "oz" },
-      { name: "80-proof vodka or brandy", amount: 3, unit: "cups" },
+      { name: "Dried chamomile flowers", amount: 1.5, unit: "oz",
+        source: "growable",
+        guideSlug: "german-chamomile",
+        guideType: "farming",
+      },
+      { name: "Dried lemon balm leaf", amount: 1.5, unit: "oz",
+        source: "growable",
+        guideSlug: "lemon-balm",
+        guideType: "farming",
+      },
+      { name: "80-proof vodka or brandy", amount: 3, unit: "cups",
+        source: "pantry",
+      },
       {
         name: "2 oz amber dropper bottles",
         amount: 3,
@@ -557,10 +666,22 @@ export const APOTHECARY_RECIPES: ApothecaryRecipe[] = [
       "This oxymel is a traditional comfort syrup, not a treatment for infection or breathing emergencies. Seek care for high fever or difficulty breathing.",
     ],
     ingredients: [
-      { name: "Dried mullein leaf", amount: 1, unit: "oz" },
-      { name: "Dried thyme leaf", amount: 0.5, unit: "oz" },
-      { name: "Raw apple cider vinegar", amount: 2, unit: "cups" },
-      { name: "Raw honey", amount: 2, unit: "cups" },
+      { name: "Dried mullein leaf", amount: 1, unit: "oz",
+        source: "forageable",
+        guideSlug: "mullein-leaf",
+        guideType: "foraging",
+      },
+      { name: "Dried thyme leaf", amount: 0.5, unit: "oz",
+        source: "growable",
+        guideSlug: "thyme",
+        guideType: "farming",
+      },
+      { name: "Raw apple cider vinegar", amount: 2, unit: "cups",
+        source: "pantry",
+      },
+      { name: "Raw honey", amount: 2, unit: "cups",
+        source: "pantry",
+      },
       {
         name: "Pint mason jars or 8 oz jars",
         amount: 2,
@@ -596,12 +717,18 @@ export const APOTHECARY_RECIPES: ApothecaryRecipe[] = [
       "Stop use if irritation appears. This is a traditional massage oil, not a treatment for injury that needs medical care.",
     ],
     ingredients: [
-      { name: "Dried arnica flowers", amount: 1, unit: "oz" },
-      { name: "Olive oil", amount: 2, unit: "cups" },
+      { name: "Dried arnica flowers", amount: 1, unit: "oz",
+        source: "pantry",
+      },
+      { name: "Olive oil", amount: 2, unit: "cups",
+        source: "pantry",
+      },
       {
         name: "Optional beeswax for a thicker rub",
         amount: 0.5,
         unit: "oz",
+      
+        source: "pantry",
       },
       {
         name: "4 oz bottles or jars",
@@ -638,9 +765,15 @@ export const APOTHECARY_RECIPES: ApothecaryRecipe[] = [
       "People watching sugar or potassium intake should check with a clinician before regular use.",
     ],
     ingredients: [
-      { name: "Raw apple cider vinegar", amount: 2, unit: "cups" },
-      { name: "Raw honey", amount: 1, unit: "cup" },
-      { name: "Fine sea salt", amount: 0.5, unit: "tsp" },
+      { name: "Raw apple cider vinegar", amount: 2, unit: "cups",
+        source: "pantry",
+      },
+      { name: "Raw honey", amount: 1, unit: "cup",
+        source: "pantry",
+      },
+      { name: "Fine sea salt", amount: 0.5, unit: "tsp",
+        source: "pantry",
+      },
       {
         name: "Pint mason jar",
         amount: 1,
@@ -656,6 +789,81 @@ export const APOTHECARY_RECIPES: ApothecaryRecipe[] = [
     ],
   },
 ];
+
+export function sourceLabel(source: IngredientSource): string {
+  if (source === "forageable") return "Forageable";
+  if (source === "growable") return "Growable";
+  return "Pantry";
+}
+
+export function guideHref(
+  guideType: GuideType | undefined,
+  guideSlug: string | undefined,
+): string | null {
+  if (!guideType || !guideSlug) {
+    return null;
+  }
+  if (guideType === "foraging") {
+    return `/survival/foraging/${guideSlug}`;
+  }
+  return `/farming/${guideSlug}`;
+}
+
+export function lookupIngredientMeta(name: string, shoppingName?: string): {
+  source?: IngredientSource;
+  guideSlug?: string;
+  guideType?: GuideType;
+  container: boolean;
+} {
+  const needles = [name, shoppingName]
+    .filter((value): value is string => Boolean(value))
+    .map((value) => value.trim().toLowerCase());
+  for (const recipe of APOTHECARY_RECIPES) {
+    for (const ingredient of recipe.ingredients) {
+      const names = [ingredient.name, ingredient.shoppingName]
+        .filter((value): value is string => Boolean(value))
+        .map((value) => value.trim().toLowerCase());
+      if (needles.some((needle) => names.includes(needle))) {
+        return {
+          source: ingredient.source,
+          guideSlug: ingredient.guideSlug,
+          guideType: ingredient.guideType,
+          container: Boolean(ingredient.container),
+        };
+      }
+    }
+  }
+  const normalized = (shoppingName || name).trim().toLowerCase().split(",")[0] ?? "";
+  for (const recipe of APOTHECARY_RECIPES) {
+    for (const ingredient of recipe.ingredients) {
+      const candidate = (ingredient.shoppingName || ingredient.name)
+        .trim()
+        .toLowerCase()
+        .split(",")[0] ?? "";
+      if (candidate && candidate === normalized) {
+        return {
+          source: ingredient.source,
+          guideSlug: ingredient.guideSlug,
+          guideType: ingredient.guideType,
+          container: Boolean(ingredient.container),
+        };
+      }
+    }
+  }
+  return { container: false };
+}
+
+export function recipesUsingGuide(
+  guideType: GuideType,
+  guideSlug: string,
+): ApothecaryRecipe[] {
+  return APOTHECARY_RECIPES.filter((recipe) =>
+    recipe.ingredients.some(
+      (ingredient) =>
+        ingredient.guideType === guideType && ingredient.guideSlug === guideSlug,
+    ),
+  );
+}
 
 export function getRecipeBySlug(slug: string): ApothecaryRecipe | undefined {
   return APOTHECARY_RECIPES.find((recipe) => recipe.slug === slug);

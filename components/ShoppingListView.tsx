@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { SourceBadge } from "@/components/SourceBadge";
+import { lookupIngredientMeta } from "@/lib/apothecary";
 import {
   combinedItemLabel,
   formatCombinedShoppingList,
@@ -13,6 +15,9 @@ export function ShoppingListView() {
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const [pending, setPending] = useState(false);
+  const [sourceFilter, setSourceFilter] = useState<
+    "all" | "pantry" | "growable" | "forageable"
+  >("all");
 
   async function loadList() {
     const response = await fetch("/api/apothecary/shopping-list");
@@ -192,12 +197,47 @@ export function ShoppingListView() {
         <h2 className="font-display text-sm uppercase tracking-[0.16em] text-muted">
           Combined Shopping List
         </h2>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {(
+            [
+              ["all", "All"],
+              ["pantry", "Buy / Pantry"],
+              ["growable", "Growable"],
+              ["forageable", "Forageable"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setSourceFilter(value)}
+              className={`min-h-10 rounded-full px-3 font-display text-[10px] uppercase tracking-[0.12em] ${
+                sourceFilter === value
+                  ? "bg-olive text-brass ring-1 ring-brass"
+                  : "border border-line text-muted"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         {!list || list.items.length === 0 ? (
           <p className="mt-3 text-sm text-muted">The combined list is empty.</p>
         ) : (
           <ul className="mt-3 space-y-2">
-            {list.items.map((item) => {
+            {list.items
+              .filter((item) => {
+                if (sourceFilter === "all") {
+                  return true;
+                }
+                const meta = lookupIngredientMeta(item.name);
+                if (item.container) {
+                  return sourceFilter === "pantry";
+                }
+                return meta.source === sourceFilter;
+              })
+              .map((item) => {
               const checked = list.checkedKeys.includes(item.key);
+              const meta = lookupIngredientMeta(item.name);
               return (
                 <li key={item.key}>
                   <label className="flex items-start gap-3 rounded-xl border border-line bg-recessed px-3 py-3">
@@ -209,12 +249,21 @@ export function ShoppingListView() {
                       }
                       className="mt-1 h-4 w-4 accent-olive"
                     />
-                    <span
-                      className={`text-sm leading-5 ${
-                        checked ? "text-muted line-through" : "text-offwhite"
-                      }`}
-                    >
-                      {combinedItemLabel(item)}
+                    <span className="flex min-w-0 flex-1 flex-col gap-1">
+                      <span
+                        className={`text-sm leading-5 ${
+                          checked ? "text-muted line-through" : "text-offwhite"
+                        }`}
+                      >
+                        {combinedItemLabel(item)}
+                      </span>
+                      {item.container ? null : (
+                        <SourceBadge
+                          source={meta.source}
+                          guideSlug={meta.guideSlug}
+                          guideType={meta.guideType}
+                        />
+                      )}
                     </span>
                   </label>
                 </li>

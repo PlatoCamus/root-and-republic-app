@@ -17,16 +17,16 @@ export const FIELD_GUIDES = [
     title: "Survival Field Guide",
     description:
       "Offline checklists & playbooks for grid-down and emergency situations",
-    status: "COMING SOON",
-    next: false,
-    href: null,
+    status: "ACTIVE",
+    next: true,
+    href: "/survival",
   },
   {
     title: "Farming Guide",
     description:
       "Soil health, seasonal crops, livestock & homestead growing fundamentals",
-    status: "COMING SOON",
-    next: false,
-    href: null,
+    status: "ACTIVE",
+    next: true,
+    href: "/farming",
   },
 ] as const;

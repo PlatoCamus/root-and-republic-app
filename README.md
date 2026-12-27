@@ -32,7 +32,7 @@ npm run dev
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` | Local Next.js development server |
-| `npm test` | Unit tests for password hashing, session tokens, cookies, route gating, profile validation, initials, navigation, yard measurements, exclusion math, free canvas/block rotation, canvas fit helpers, crop labels, geocoding helpers, apothecary batch scaling, and shopping-list aggregation |
+| `npm test` | Unit tests for password hashing, session tokens, cookies, route gating, profile validation, initials, navigation, yard measurements, exclusion math, free canvas/block rotation, canvas fit helpers, crop labels, geocoding helpers, apothecary batch scaling, shopping-list aggregation, frost-date estimates, planting-calendar math, and guide source tags |
 | `npm run lint` | ESLint |
 | `npm run build` | Production build |
 | `npm start` | Run migrations, then start Next.js on `0.0.0.0:$PORT` |
@@ -55,10 +55,14 @@ This app is intended for Railway GitHub auto-deploy.
 - `/` — Create Account / Sign In
 - `/onboarding` — Contact details and marketing opt-in
 - `/home` — Field Guides hub
-- `/planner` — Yard planner with satellite tracing, exclusion zones, and a full-screen true-to-scale 2D canvas with one context-sensitive rotation slider and crop labels
+- `/planner` — Yard planner with satellite tracing, exclusion zones, a full-screen true-to-scale 2D canvas, and a Planting Calendar / Gantt view
 - `/apothecary` — 10-remedy Apothecary Guide
-- `/apothecary/[slug]` — Recipe detail with batch scaler and Add to Shopping List
-- `/apothecary/shopping-list` — Cumulative shopping list with normalized combined quantities
+- `/apothecary/[slug]` — Recipe detail with batch scaler, source tags, and Add to Shopping List
+- `/apothecary/shopping-list` — Cumulative shopping list with source filters
+- `/survival` — Survival Field Guide foraging cards
+- `/survival/foraging/[slug]` — Foraging card with naturalist plate, wild photo, lookalikes, and field notes
+- `/farming` — Farming Guide grow cards
+- `/farming/[slug]` — Grow card with frost-relative planting and Add to Yard Planner
 - `/guides` — Redirects to `/home`
 - `/profile` — View/edit profile and sign out, opened from the header avatar
 
