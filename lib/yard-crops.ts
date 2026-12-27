@@ -10,6 +10,9 @@ export const CROP_KEYS = [
   "beans",
   "berries",
   "mixed_veg",
+  "cucumber",
+  "lettuce",
+  "carrot",
   "calendula",
   "peppermint",
   "lemon-balm",
@@ -35,78 +38,288 @@ export const PLANTABLE_KINDS = [
   "custom",
 ] as const;
 
+export type CropCategory = "backyard" | "apothecary" | "legacy";
+
 export type CropMeta = {
   key: CropKey;
   label: string;
   shortLabel: string;
+  canvasLabel: string;
   growCardSlug: string | null;
+  category: CropCategory;
+  accent: string;
 };
 
 export const CROP_CATALOG: CropMeta[] = [
-  { key: "none", label: "None", shortLabel: "None", growCardSlug: null },
-  { key: "corn", label: "Corn", shortLabel: "Corn", growCardSlug: null },
-  { key: "tomato", label: "Tomato", shortLabel: "Tomatoes", growCardSlug: null },
-  { key: "potato", label: "Potato", shortLabel: "Potatoes", growCardSlug: null },
-  { key: "garlic", label: "Garlic", shortLabel: "Garlic", growCardSlug: "garlic" },
-  { key: "herbs", label: "Herbs", shortLabel: "Herbs", growCardSlug: null },
-  { key: "peppers", label: "Peppers", shortLabel: "Peppers", growCardSlug: "cayenne-pepper" },
-  { key: "squash", label: "Squash", shortLabel: "Squash", growCardSlug: null },
-  { key: "beans", label: "Beans", shortLabel: "Beans", growCardSlug: null },
-  { key: "berries", label: "Berries", shortLabel: "Berries", growCardSlug: null },
-  { key: "mixed_veg", label: "Mixed Veg", shortLabel: "Mixed Veg", growCardSlug: null },
-  { key: "calendula", label: "Calendula", shortLabel: "Calendula", growCardSlug: "calendula" },
-  { key: "peppermint", label: "Peppermint", shortLabel: "Peppermint", growCardSlug: "peppermint" },
-  { key: "lemon-balm", label: "Lemon Balm", shortLabel: "Lemon Balm", growCardSlug: "lemon-balm" },
-  { key: "thyme", label: "Thyme", shortLabel: "Thyme", growCardSlug: "thyme" },
+  {
+    key: "none",
+    label: "None",
+    shortLabel: "None",
+    canvasLabel: "None",
+    growCardSlug: null,
+    category: "legacy",
+    accent: "#8fbf62",
+  },
+  {
+    key: "corn",
+    label: "Sweet Corn",
+    shortLabel: "Corn",
+    canvasLabel: "Corn",
+    growCardSlug: null,
+    category: "backyard",
+    accent: "#d4b24a",
+  },
+  {
+    key: "tomato",
+    label: "Tomatoes",
+    shortLabel: "Tomatoes",
+    canvasLabel: "Tomato",
+    growCardSlug: null,
+    category: "backyard",
+    accent: "#c4502a",
+  },
+  {
+    key: "potato",
+    label: "Potatoes",
+    shortLabel: "Potatoes",
+    canvasLabel: "Potato",
+    growCardSlug: null,
+    category: "backyard",
+    accent: "#b08958",
+  },
+  {
+    key: "garlic",
+    label: "Garlic",
+    shortLabel: "Garlic",
+    canvasLabel: "Garlic",
+    growCardSlug: "garlic",
+    category: "backyard",
+    accent: "#d9d2c3",
+  },
+  {
+    key: "herbs",
+    label: "Herbs",
+    shortLabel: "Herbs",
+    canvasLabel: "Herbs",
+    growCardSlug: null,
+    category: "legacy",
+    accent: "#8fbf62",
+  },
+  {
+    key: "peppers",
+    label: "Bell Peppers",
+    shortLabel: "Peppers",
+    canvasLabel: "Pepper",
+    growCardSlug: null,
+    category: "backyard",
+    accent: "#d2652f",
+  },
+  {
+    key: "squash",
+    label: "Zucchini / Squash",
+    shortLabel: "Squash",
+    canvasLabel: "Squash",
+    growCardSlug: null,
+    category: "backyard",
+    accent: "#c4a036",
+  },
+  {
+    key: "beans",
+    label: "Green Beans",
+    shortLabel: "Beans",
+    canvasLabel: "Beans",
+    growCardSlug: null,
+    category: "backyard",
+    accent: "#6fa34a",
+  },
+  {
+    key: "berries",
+    label: "Strawberries",
+    shortLabel: "Berries",
+    canvasLabel: "Berry",
+    growCardSlug: null,
+    category: "backyard",
+    accent: "#c43b4a",
+  },
+  {
+    key: "mixed_veg",
+    label: "Mixed Veg",
+    shortLabel: "Mixed Veg",
+    canvasLabel: "Mixed",
+    growCardSlug: null,
+    category: "legacy",
+    accent: "#8fbf62",
+  },
+  {
+    key: "cucumber",
+    label: "Cucumbers",
+    shortLabel: "Cucumber",
+    canvasLabel: "Cucumber",
+    growCardSlug: null,
+    category: "backyard",
+    accent: "#4f9a4a",
+  },
+  {
+    key: "lettuce",
+    label: "Lettuce",
+    shortLabel: "Lettuce",
+    canvasLabel: "Lettuce",
+    growCardSlug: null,
+    category: "backyard",
+    accent: "#8fbf62",
+  },
+  {
+    key: "carrot",
+    label: "Carrots",
+    shortLabel: "Carrot",
+    canvasLabel: "Carrot",
+    growCardSlug: null,
+    category: "backyard",
+    accent: "#d4782a",
+  },
+  {
+    key: "calendula",
+    label: "Calendula",
+    shortLabel: "Calendula",
+    canvasLabel: "Calendula",
+    growCardSlug: "calendula",
+    category: "apothecary",
+    accent: "#e0a03a",
+  },
+  {
+    key: "peppermint",
+    label: "Peppermint",
+    shortLabel: "Peppermint",
+    canvasLabel: "Mint",
+    growCardSlug: "peppermint",
+    category: "apothecary",
+    accent: "#5aa36a",
+  },
+  {
+    key: "lemon-balm",
+    label: "Lemon Balm",
+    shortLabel: "Lemon Balm",
+    canvasLabel: "Lemon Balm",
+    growCardSlug: "lemon-balm",
+    category: "apothecary",
+    accent: "#c6c15a",
+  },
+  {
+    key: "thyme",
+    label: "Thyme",
+    shortLabel: "Thyme",
+    canvasLabel: "Thyme",
+    growCardSlug: "thyme",
+    category: "apothecary",
+    accent: "#7d9a62",
+  },
   {
     key: "german-chamomile",
-    label: "Chamomile",
+    label: "German Chamomile",
     shortLabel: "Chamomile",
+    canvasLabel: "Chamomile",
     growCardSlug: "german-chamomile",
+    category: "apothecary",
+    accent: "#e6d27a",
   },
-  { key: "fennel", label: "Fennel", shortLabel: "Fennel", growCardSlug: "fennel" },
+  {
+    key: "fennel",
+    label: "Fennel",
+    shortLabel: "Fennel",
+    canvasLabel: "Fennel",
+    growCardSlug: "fennel",
+    category: "apothecary",
+    accent: "#9fbf6a",
+  },
   {
     key: "horseradish",
     label: "Horseradish",
     shortLabel: "Horseradish",
+    canvasLabel: "Horseradish",
     growCardSlug: "horseradish",
+    category: "apothecary",
+    accent: "#cfc6a8",
   },
   {
     key: "yellow-onion",
     label: "Yellow Onion",
     shortLabel: "Onion",
+    canvasLabel: "Onion",
     growCardSlug: "yellow-onion",
+    category: "backyard",
+    accent: "#d2b15a",
   },
   {
     key: "cayenne-pepper",
-    label: "Cayenne",
+    label: "Cayenne Pepper",
     shortLabel: "Cayenne",
+    canvasLabel: "Cayenne",
     growCardSlug: "cayenne-pepper",
+    category: "apothecary",
+    accent: "#c4502a",
   },
-  { key: "ginger", label: "Ginger", shortLabel: "Ginger", growCardSlug: "ginger" },
-  { key: "turmeric", label: "Turmeric", shortLabel: "Turmeric", growCardSlug: "turmeric" },
+  {
+    key: "ginger",
+    label: "Ginger",
+    shortLabel: "Ginger",
+    canvasLabel: "Ginger",
+    growCardSlug: "ginger",
+    category: "apothecary",
+    accent: "#c9a15a",
+  },
+  {
+    key: "turmeric",
+    label: "Turmeric",
+    shortLabel: "Turmeric",
+    canvasLabel: "Turmeric",
+    growCardSlug: "turmeric",
+    category: "apothecary",
+    accent: "#d4a017",
+  },
 ];
 
+export const BACKYARD_CROP_KEYS = [
+  "tomato",
+  "corn",
+  "potato",
+  "peppers",
+  "beans",
+  "squash",
+  "cucumber",
+  "lettuce",
+  "carrot",
+  "berries",
+  "yellow-onion",
+  "garlic",
+] as const satisfies readonly CropKey[];
+
+export const APOTHECARY_CROP_KEYS = [
+  "calendula",
+  "peppermint",
+  "lemon-balm",
+  "thyme",
+  "german-chamomile",
+  "fennel",
+  "horseradish",
+  "cayenne-pepper",
+  "ginger",
+  "turmeric",
+] as const satisfies readonly CropKey[];
+
+export const DEFAULT_PLANT_CROP_TAB = "backyard" as const;
+
+export type PlantCropTab = "backyard" | "apothecary";
+
+function catalogFor(keys: readonly CropKey[]): CropMeta[] {
+  return keys.map((key) => cropMeta(key));
+}
+
+export const BACKYARD_CROPS: CropMeta[] = catalogFor(BACKYARD_CROP_KEYS);
+export const APOTHECARY_HERBS: CropMeta[] = catalogFor(APOTHECARY_CROP_KEYS);
+
 export const YARD_PLANT_CROPS: CropMeta[] = [
-  ...CROP_CATALOG.filter((crop) =>
-    [
-      "calendula",
-      "peppermint",
-      "lemon-balm",
-      "thyme",
-      "german-chamomile",
-      "fennel",
-      "horseradish",
-      "garlic",
-      "yellow-onion",
-      "cayenne-pepper",
-      "ginger",
-      "turmeric",
-      "corn",
-      "tomato",
-      "potato",
-    ].includes(crop.key),
-  ),
+  ...BACKYARD_CROPS,
+  ...APOTHECARY_HERBS,
 ];
 
 export const CROP_ICON_KEYS = CROP_KEYS.filter(
@@ -121,11 +334,59 @@ export function cropMeta(crop: CropKey | undefined): CropMeta {
   return CROP_CATALOG.find((item) => item.key === crop) ?? CROP_CATALOG[0];
 }
 
+export function cropsForPlantTab(tab: PlantCropTab): CropMeta[] {
+  return tab === "apothecary" ? APOTHECARY_HERBS : BACKYARD_CROPS;
+}
+
 export function growCardSlugForCrop(crop: CropKey | undefined): string | null {
   if (!crop || crop === "none") {
     return null;
   }
   return cropMeta(crop).growCardSlug;
+}
+
+export function cropAccentColor(crop: CropKey | undefined): string {
+  return cropMeta(crop).accent;
+}
+
+export function plantedCrops(
+  crops: CropKey[] | undefined,
+  fallback: CropKey | undefined,
+): CropKey[] {
+  const listed = (crops ?? []).filter((crop) => crop !== "none");
+  if (listed.length > 0) {
+    return listed;
+  }
+  if (fallback && fallback !== "none") {
+    return [fallback];
+  }
+  return [];
+}
+
+export type PlantedCropLabel = {
+  text: string;
+  extraCount: number;
+  accents: string[];
+};
+
+export function formatPlantedCropLabel(crops: CropKey[]): PlantedCropLabel | null {
+  const planted = crops.filter((crop) => crop !== "none");
+  if (planted.length === 0) {
+    return null;
+  }
+  const names = planted.slice(0, 2).map((crop) => cropMeta(crop).canvasLabel);
+  return {
+    text: names.join(" · "),
+    extraCount: Math.max(0, planted.length - 2),
+    accents: planted.slice(0, 2).map((crop) => cropAccentColor(crop)),
+  };
+}
+
+export const MIN_CROP_LABEL_PX = 13;
+
+export function cropLabelFontPx(zoom: number): number {
+  const scaled = 12 + Math.max(0.25, zoom) * 3;
+  return Math.max(MIN_CROP_LABEL_PX, Math.min(18, scaled));
 }
 
 export function formatDimensionFt(value: number): string {

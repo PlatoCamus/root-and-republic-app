@@ -1,9 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  APOTHECARY_CROP_KEYS,
+  BACKYARD_CROP_KEYS,
   CROP_ICON_KEYS,
+  DEFAULT_PLANT_CROP_TAB,
+  cropLabelFontPx,
   cropMeta,
+  cropsForPlantTab,
   elementCanvasLabel,
+  formatPlantedCropLabel,
+  growCardSlugForCrop,
   suggestedCropLabel,
 } from "../lib/yard-crops";
 import { parseYardElements } from "../lib/yard-model";
@@ -24,6 +31,7 @@ describe("crop icons and labels", () => {
     ]);
     assert.ok(CROP_ICON_KEYS.includes("calendula"));
     assert.ok(CROP_ICON_KEYS.includes("turmeric"));
+    assert.ok(CROP_ICON_KEYS.includes("cucumber"));
     assert.equal(cropMeta("tomato").shortLabel, "Tomatoes");
     assert.equal(suggestedCropLabel(10, 10, "corn"), "10×10 Corn");
     assert.equal(suggestedCropLabel(4, 8, "tomato"), "4×8 Tomatoes");
@@ -85,5 +93,95 @@ describe("crop icons and labels", () => {
       },
     ]);
     assert.equal(rejected, null);
+  });
+});
+
+describe("plant crop categories", () => {
+  it("defaults the plant picker to common backyard crops", () => {
+    assert.equal(DEFAULT_PLANT_CROP_TAB, "backyard");
+    assert.deepEqual(
+      cropsForPlantTab("backyard").map((crop) => crop.label),
+      [
+        "Tomatoes",
+        "Sweet Corn",
+        "Potatoes",
+        "Bell Peppers",
+        "Green Beans",
+        "Zucchini / Squash",
+        "Cucumbers",
+        "Lettuce",
+        "Carrots",
+        "Strawberries",
+        "Yellow Onion",
+        "Garlic",
+      ],
+    );
+    assert.deepEqual([...BACKYARD_CROP_KEYS], [
+      "tomato",
+      "corn",
+      "potato",
+      "peppers",
+      "beans",
+      "squash",
+      "cucumber",
+      "lettuce",
+      "carrot",
+      "berries",
+      "yellow-onion",
+      "garlic",
+    ]);
+  });
+
+  it("keeps apothecary herbs on a second tab and calendar slugs optional", () => {
+    assert.deepEqual(
+      cropsForPlantTab("apothecary").map((crop) => crop.key),
+      [...APOTHECARY_CROP_KEYS],
+    );
+    assert.equal(growCardSlugForCrop("tomato"), null);
+    assert.equal(growCardSlugForCrop("corn"), null);
+    assert.equal(growCardSlugForCrop("potato"), null);
+    assert.equal(growCardSlugForCrop("garlic"), "garlic");
+    assert.equal(growCardSlugForCrop("calendula"), "calendula");
+    assert.equal(growCardSlugForCrop("yellow-onion"), "yellow-onion");
+  });
+
+  it("loads newly added backyard crop keys on saved beds", () => {
+    const parsed = parseYardElements([
+      {
+        id: "el-lettuce",
+        label: "Lettuce Bed",
+        kind: "raised_bed",
+        xFt: 4,
+        yFt: 4,
+        widthFt: 4,
+        lengthFt: 8,
+        rotationDeg: 0,
+        crop: "lettuce",
+        crops: ["lettuce", "carrot"],
+      },
+    ]);
+    assert.deepEqual(parsed?.[0].crops, ["lettuce", "carrot"]);
+    assert.equal(parsed?.[0].crop, "lettuce");
+  });
+});
+
+describe("readable planted crop labels", () => {
+  it("renders crop names instead of microscopic markers", () => {
+    assert.deepEqual(formatPlantedCropLabel(["tomato"]), {
+      text: "Tomato",
+      extraCount: 0,
+      accents: ["#c4502a"],
+    });
+    assert.equal(formatPlantedCropLabel(["corn"])?.text, "Corn");
+    assert.equal(formatPlantedCropLabel(["potato"])?.text, "Potato");
+    assert.equal(formatPlantedCropLabel(["tomato", "corn"])?.text, "Tomato · Corn");
+    assert.equal(formatPlantedCropLabel(["tomato", "corn", "potato"])?.extraCount, 1);
+    assert.equal(formatPlantedCropLabel([]), null);
+  });
+
+  it("never shrinks canvas crop type below a readable screen size", () => {
+    assert.ok(cropLabelFontPx(0.25) >= 13);
+    assert.ok(cropLabelFontPx(1) >= 13);
+    assert.ok(cropLabelFontPx(4.5) <= 18);
   });
 });

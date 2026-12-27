@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { FarmSimYard } from "@/components/FarmSimYard";
+import { YardPreview } from "@/components/YardPreview";
 import {
   DEFAULT_LOT_ACRES,
   LOT_PRESETS,
@@ -60,7 +61,8 @@ export function YardPlanner({ defaultAddress }: YardPlannerProps) {
   const [exclusions, setExclusions] = useState<YardExclusion[]>([]);
   const [elements, setElements] = useState<YardElement[]>([]);
   const [canvasRotationDeg, setCanvasRotationDeg] = useState(0);
-  const [view, setView] = useState<"map" | "canvas">("map");
+  const [view, setView] = useState<"map" | "preview">("map");
+  const [builderOpen, setBuilderOpen] = useState(false);
   const [traceMode, setTraceMode] = useState<YardTraceMode>("detect");
   const [lotPreset, setLotPreset] = useState<LotPresetId>("quarter");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -115,7 +117,8 @@ export function YardPlanner({ defaultAddress }: YardPlannerProps) {
             setCenter(payload.yard.points[0]);
           }
           if (payload.yard.points.length >= 3) {
-            setView("canvas");
+            setView("preview");
+            setBuilderOpen(false);
             setStatus("Saved farming sim yard loaded.");
           } else {
             setStatus("Saved yard loaded.");
@@ -265,7 +268,7 @@ export function YardPlanner({ defaultAddress }: YardPlannerProps) {
     );
   }
 
-  async function persistYard(nextView?: "map" | "canvas") {
+  async function persistYard(nextView?: "map" | "preview") {
     if (points.length < 3) {
       setError("Set a yard boundary before saving.");
       return false;
@@ -312,8 +315,9 @@ export function YardPlanner({ defaultAddress }: YardPlannerProps) {
   }
 
   async function lockInAndOpenSim() {
-    const saved = await persistYard("canvas");
+    const saved = await persistYard("preview");
     if (saved) {
+      setBuilderOpen(true);
       setStatus("Yard locked in. Drag homestead pieces onto the grass.");
     }
   }
@@ -321,6 +325,16 @@ export function YardPlanner({ defaultAddress }: YardPlannerProps) {
   async function saveLayout() {
     const saved = await persistYard();
     if (saved) {
+      setStatus("Layout saved.");
+    }
+    return saved;
+  }
+
+  async function exitBuilder() {
+    const saved = await persistYard("preview");
+    if (saved) {
+      setBuilderOpen(false);
+      setSelectedId(null);
       setStatus("Layout saved.");
     }
   }
@@ -373,28 +387,51 @@ export function YardPlanner({ defaultAddress }: YardPlannerProps) {
     );
   }
 
-  if (view === "canvas" && points.length >= 3) {
+  if (builderOpen && points.length >= 3) {
     return (
-      <div className="flex h-[calc(100dvh-12.75rem-env(safe-area-inset-bottom))] min-h-[28rem] flex-col overflow-hidden">
+      <div className="fixed inset-0 z-50 h-dvh w-screen overflow-hidden bg-header">
         <FarmSimYard
           points={points}
           exclusions={exclusions}
           elements={elements}
+          canvasRotationDeg={canvasRotationDeg}
           selectedId={selectedId}
           saving={saving}
           savedMessage={status === "Layout saved." ? status : ""}
           onSelect={setSelectedId}
           onChangeElements={setElements}
+          onChangeCanvasRotation={setCanvasRotationDeg}
           onSave={() => void saveLayout()}
+          onExit={() => void exitBuilder()}
           onEditBoundaries={() => {
+            setBuilderOpen(false);
             setView("map");
             setTraceMode("adjust");
             setStatus("Edit / re-detect the yard, then open the Farming Sim again.");
             setError("");
           }}
         />
-        {error ? <p className="px-2 py-1 text-sm text-brass">{error}</p> : null}
+        {error ? (
+          <p className="absolute inset-x-3 top-16 z-10 rounded-lg bg-header/90 px-2 py-1 text-sm text-brass">
+            {error}
+          </p>
+        ) : null}
       </div>
+    );
+  }
+
+  if (view === "preview" && points.length >= 3) {
+    return (
+      <YardPreview
+        points={points}
+        exclusions={exclusions}
+        elements={elements}
+        canvasRotationDeg={canvasRotationDeg}
+        onEditYard={() => {
+          setBuilderOpen(true);
+          setError("");
+        }}
+      />
     );
   }
 

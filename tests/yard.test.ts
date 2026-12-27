@@ -150,7 +150,7 @@ describe("yard serialization", () => {
       points_json: outerPoints,
       exclusions_json: [houseExclusion],
       elements_json: [raisedBed],
-      canvas_rotation_deg: 0,
+      canvas_rotation_deg: 33,
       area_sq_ft: 1200,
       perimeter_ft: 140,
       updated_at: new Date("2026-12-26T00:00:00.000Z"),
@@ -162,7 +162,7 @@ describe("yard serialization", () => {
     assert.ok(payload.excludedSqFt > 0);
     assert.ok(payload.usableSqFt >= 0);
     assert.equal(payload.updatedAt, "2026-12-26T00:00:00.000Z");
-    assert.equal(payload.canvasRotationDeg, 0);
+    assert.equal(payload.canvasRotationDeg, 33);
   });
 
   it("treats missing stored JSON as empty exclusion and element lists", () => {
