@@ -17,6 +17,7 @@ type YardPreviewProps = {
   elements: YardElement[];
   canvasRotationDeg: number;
   onEditYard: () => void;
+  onStartOver: () => Promise<{ ok: boolean; error?: string }>;
 };
 
 const PX_PER_FT = 7;
@@ -27,10 +28,14 @@ export function YardPreview({
   elements,
   canvasRotationDeg,
   onEditYard,
+  onStartOver,
 }: YardPreviewProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [resetError, setResetError] = useState("");
   const projection = useMemo(
     () => projectPolygonsToLocalFeet(points, exclusions),
     [points, exclusions],
@@ -99,6 +104,32 @@ export function YardPreview({
     size.width,
   ]);
 
+  useEffect(() => {
+    if (!confirmOpen) {
+      return;
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape" && !resetting) {
+        setConfirmOpen(false);
+        setResetError("");
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [confirmOpen, resetting]);
+
+  async function confirmStartOver() {
+    setResetting(true);
+    setResetError("");
+    const result = await onStartOver();
+    setResetting(false);
+    if (!result.ok) {
+      setResetError(result.error || "Could not remove the saved yard.");
+      return;
+    }
+    setConfirmOpen(false);
+  }
+
   return (
     <div className="space-y-4 px-4 py-5">
       <section className="rounded-3xl border border-line bg-slate p-4">
@@ -130,6 +161,17 @@ export function YardPreview({
         className="min-h-12 w-full rounded-xl bg-olive font-display text-sm uppercase tracking-[0.12em] text-offwhite hover:bg-olive-hover"
       >
         Edit Yard
+      </button>
+
+      <button
+        type="button"
+        onClick={() => {
+          setResetError("");
+          setConfirmOpen(true);
+        }}
+        className="min-h-12 w-full rounded-xl border border-rust font-display text-sm uppercase tracking-[0.12em] text-rust hover:bg-rust/10"
+      >
+        Start Over
       </button>
 
       <section className="rounded-3xl border border-line bg-slate p-5">
@@ -169,6 +211,57 @@ export function YardPreview({
           Total Lot − Excluded = Net Usable Yard · {formatArea(summary.usableSqFt)}
         </p>
       </section>
+
+      {confirmOpen ? (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-header/80 px-4 pb-[calc(5.25rem+env(safe-area-inset-bottom))] pt-8 sm:items-center sm:pb-8">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reset-yard-title"
+            aria-describedby="reset-yard-copy"
+            className="w-full max-w-md rounded-3xl border border-line bg-slate p-5 shadow-lg"
+          >
+            <h2
+              id="reset-yard-title"
+              className="font-display text-xl font-semibold uppercase tracking-[0.08em] text-offwhite"
+            >
+              Remove saved yard?
+            </h2>
+            <p
+              id="reset-yard-copy"
+              className="mt-3 text-sm leading-6 text-muted"
+            >
+              This clears your saved yard boundary and placed beds so you can
+              start fresh. Your account, Planting Calendar, and foraging spots
+              stay untouched.
+            </p>
+            {resetError ? (
+              <p className="mt-3 text-sm text-brass">{resetError}</p>
+            ) : null}
+            <div className="mt-5 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={resetting}
+                onClick={() => {
+                  setConfirmOpen(false);
+                  setResetError("");
+                }}
+                className="min-h-12 rounded-xl border border-line font-display text-xs uppercase tracking-[0.12em] text-offwhite disabled:opacity-70"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={resetting}
+                onClick={() => void confirmStartOver()}
+                className="min-h-12 rounded-xl bg-rust font-display text-xs uppercase tracking-[0.12em] text-offwhite disabled:opacity-70"
+              >
+                {resetting ? "Removing" : "Remove & Start Over"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

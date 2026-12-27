@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSessionProfile } from "@/lib/auth";
 import {
+  deleteYardPlanByUserId,
   getYardPlanByUserId,
   serializeYardPlan,
   upsertYardPlan,
@@ -57,4 +58,14 @@ export async function PUT(request: Request) {
 
   const yard = await upsertYardPlan(gate.userId, parsed.data);
   return NextResponse.json({ yard: serializeYardPlan(yard) });
+}
+
+export async function DELETE() {
+  const gate = await requireCompletedProfile();
+  if ("error" in gate) {
+    return gate.error;
+  }
+
+  await deleteYardPlanByUserId(gate.userId);
+  return NextResponse.json({ yard: null });
 }
