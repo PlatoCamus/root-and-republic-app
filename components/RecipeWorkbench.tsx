@@ -9,11 +9,13 @@ import {
   EDUCATIONAL_DISCLAIMER,
   FAMILY_SIZE_MAX,
   FAMILY_SIZE_MIN,
+  guideHref,
   scaleRecipeIngredients,
   scaleYield,
   type ApothecaryRecipe,
   type DurationMonths,
 } from "@/lib/apothecary";
+import { SourceBadge } from "@/components/SourceBadge";
 import type { ShoppingListPayload } from "@/lib/shopping-store";
 
 type RecipeWorkbenchProps = {
@@ -213,17 +215,33 @@ export function RecipeWorkbench({ recipe }: RecipeWorkbenchProps) {
         ) : null}
         {addError ? <p className="mt-2 text-sm text-brass">{addError}</p> : null}
         <ul className="mt-4 space-y-3">
-          {ingredients.map((ingredient) => (
-            <li key={ingredient.name} className="border-b border-line pb-3 last:border-0">
-              <p className="text-sm font-semibold text-offwhite">
-                {ingredient.displayAmount}
-              </p>
-              <p className="text-sm text-muted">{ingredient.name}</p>
-              {ingredient.note ? (
-                <p className="mt-1 text-xs leading-5 text-brass">{ingredient.note}</p>
-              ) : null}
-            </li>
-          ))}
+          {ingredients.map((ingredient) => {
+            const href = guideHref(ingredient.guideType, ingredient.guideSlug);
+            return (
+              <li key={ingredient.name} className="border-b border-line pb-3 last:border-0">
+                <p className="text-sm font-semibold text-offwhite">
+                  {ingredient.displayAmount}
+                </p>
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  {href ? (
+                    <Link href={href} className="text-sm text-muted hover:text-brass">
+                      {ingredient.name}
+                    </Link>
+                  ) : (
+                    <p className="text-sm text-muted">{ingredient.name}</p>
+                  )}
+                  <SourceBadge
+                    source={ingredient.source}
+                    guideSlug={ingredient.guideSlug}
+                    guideType={ingredient.guideType}
+                  />
+                </div>
+                {ingredient.note ? (
+                  <p className="mt-1 text-xs leading-5 text-brass">{ingredient.note}</p>
+                ) : null}
+              </li>
+            );
+          })}
         </ul>
       </section>
 

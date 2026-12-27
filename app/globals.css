@@ -12,6 +12,8 @@
   --color-olive-hover: #727b65;
   --color-brass: #c48a3a;
   --color-rust: #9e472a;
+  --color-parchment: #efe9d8;
+  --color-sage: #b7b07a;
   --font-display: var(--font-oswald), "Oswald", sans-serif;
   --font-body: var(--font-source-sans), "Source Sans 3", sans-serif;
 }
@@ -135,6 +137,16 @@ select {
 .yard-edge-label {
   background: transparent;
   border: 0;
+}
+
+.gantt-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.parchment-frame {
+  background: #efe9d8;
+  box-shadow: inset 0 0 0 1px rgba(90, 74, 42, 0.18);
 }
 
 .yard-edge-label span {

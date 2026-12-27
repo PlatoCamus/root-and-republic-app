@@ -22,8 +22,8 @@ describe("bottom navigation", () => {
   });
 
   it("does not include Guides or Profile in the bottom bar", () => {
-    const hrefs = BOTTOM_NAV_ITEMS.map((item) => item.href);
-    const labels = BOTTOM_NAV_ITEMS.map((item) => item.label);
+    const hrefs: string[] = BOTTOM_NAV_ITEMS.map((item) => item.href);
+    const labels: string[] = BOTTOM_NAV_ITEMS.map((item) => item.label);
     assert.equal(hrefs.includes("/guides"), false);
     assert.equal(hrefs.includes("/profile"), false);
     assert.equal(labels.includes("Guides"), false);
@@ -74,16 +74,25 @@ describe("field guides hub", () => {
           title: "Survival Field Guide",
           description:
             "Offline checklists & playbooks for grid-down and emergency situations",
-          status: "COMING SOON",
+          status: "ACTIVE",
         },
         {
           title: "Farming Guide",
           description:
             "Soil health, seasonal crops, livestock & homestead growing fundamentals",
-          status: "COMING SOON",
+          status: "ACTIVE",
         },
       ],
     );
     assert.equal(FIELD_GUIDES[0]?.href, "/apothecary");
+    assert.equal(FIELD_GUIDES[2]?.href, "/survival");
+    assert.equal(FIELD_GUIDES[3]?.href, "/farming");
+  });
+
+  it("keeps Home highlighted on Survival and Farming guides", () => {
+    assert.equal(isBottomNavActive("/home", "/survival"), true);
+    assert.equal(isBottomNavActive("/home", "/survival/foraging/american-elderberry"), true);
+    assert.equal(isBottomNavActive("/home", "/farming/calendula"), true);
+    assert.equal(isBottomNavActive("/planner", "/farming"), false);
   });
 });
