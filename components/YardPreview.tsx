@@ -238,7 +238,15 @@ export function YardPreview({
             {resetError ? (
               <p className="mt-3 text-sm text-brass">{resetError}</p>
             ) : null}
-            <div className="mt-5 grid grid-cols-2 gap-2">
+            <div className="mt-5 flex flex-col gap-2">
+              <button
+                type="button"
+                disabled={resetting}
+                onClick={() => void confirmStartOver()}
+                className="min-h-12 w-full rounded-xl bg-rust px-3 font-display text-xs uppercase tracking-[0.12em] text-offwhite disabled:opacity-70"
+              >
+                {resetting ? "Removing" : "Remove & Start Over"}
+              </button>
               <button
                 type="button"
                 disabled={resetting}
@@ -246,17 +254,9 @@ export function YardPreview({
                   setConfirmOpen(false);
                   setResetError("");
                 }}
-                className="min-h-12 rounded-xl border border-line font-display text-xs uppercase tracking-[0.12em] text-offwhite disabled:opacity-70"
+                className="min-h-12 w-full rounded-xl border border-line px-3 font-display text-xs uppercase tracking-[0.12em] text-offwhite disabled:opacity-70"
               >
                 Cancel
-              </button>
-              <button
-                type="button"
-                disabled={resetting}
-                onClick={() => void confirmStartOver()}
-                className="min-h-12 rounded-xl bg-rust font-display text-xs uppercase tracking-[0.12em] text-offwhite disabled:opacity-70"
-              >
-                {resetting ? "Removing" : "Remove & Start Over"}
               </button>
             </div>
           </div>
