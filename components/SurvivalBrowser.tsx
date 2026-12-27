@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { SavedSpotsSection } from "@/components/SavedSpotsSection";
 import {
   FORAGING_CARDS,
   FORAGING_SAFETY_BANNER,
@@ -36,6 +37,7 @@ export function SurvivalBrowser() {
       <section className="rounded-2xl border border-brass/70 bg-recessed px-4 py-3">
         <p className="text-xs leading-5 text-muted">{FORAGING_SAFETY_BANNER}</p>
       </section>
+      <SavedSpotsSection />
       <input
         value={query}
         onChange={(event) => setQuery(event.target.value)}

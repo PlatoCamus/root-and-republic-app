@@ -169,6 +169,22 @@ describe("guide images, migration, and route protection", () => {
     assert.equal(/\bUPDATE\b/i.test(sql), false);
   });
 
+  it("keeps migration 008 additive and non-destructive", () => {
+    const sql = readFileSync(
+      path.join(root, "migrations/008_foraging_gps_pins.sql"),
+      "utf8",
+    );
+    assert.match(sql, /ALTER TABLE foraging_field_notes/);
+    assert.match(sql, /ADD COLUMN IF NOT EXISTS location_label TEXT/);
+    assert.match(sql, /ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION/);
+    assert.match(sql, /ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION/);
+    assert.match(sql, /ADD COLUMN IF NOT EXISTS accuracy_meters DOUBLE PRECISION/);
+    assert.equal(/\bDROP TABLE\b/i.test(sql), false);
+    assert.equal(/\bDELETE FROM\b/i.test(sql), false);
+    assert.equal(/\bTRUNCATE\b/i.test(sql), false);
+    assert.equal(/\bUPDATE\b/i.test(sql), false);
+  });
+
   it("protects survival and farming routes and validates API payloads", () => {
     assert.equal(PROTECTED_APP_PATHS.includes("/survival"), true);
     assert.equal(PROTECTED_APP_PATHS.includes("/farming"), true);
