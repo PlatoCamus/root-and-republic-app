@@ -152,6 +152,82 @@ select {
   border: 2px solid #f6f8f2;
 }
 
+.yard-joystick {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: #24231f;
+  border: 2px solid #3e3d36;
+  box-shadow:
+    inset 0 8px 16px rgba(0, 0, 0, 0.45),
+    inset 0 -2px 4px rgba(246, 248, 242, 0.04),
+    0 8px 18px rgba(0, 0, 0, 0.35);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.yard-joystick.is-active {
+  border-color: #c48a3a;
+}
+
+.yard-joystick-nub {
+  position: relative;
+  z-index: 1;
+  display: block;
+  border-radius: 999px;
+  background: #636b58;
+  border: 2px solid #3e3d36;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+}
+
+.yard-joystick.is-active .yard-joystick-nub {
+  border-color: #c48a3a;
+  box-shadow:
+    0 0 0 2px #c48a3a,
+    0 3px 8px rgba(0, 0, 0, 0.4);
+}
+
+.yard-joystick-tick {
+  position: absolute;
+  background: #3e3d36;
+  pointer-events: none;
+}
+
+.yard-joystick-tick-n,
+.yard-joystick-tick-s {
+  left: 50%;
+  width: 2px;
+  height: 7px;
+  margin-left: -1px;
+}
+
+.yard-joystick-tick-n {
+  top: 7px;
+}
+
+.yard-joystick-tick-s {
+  bottom: 7px;
+}
+
+.yard-joystick-tick-e,
+.yard-joystick-tick-w {
+  top: 50%;
+  width: 7px;
+  height: 2px;
+  margin-top: -1px;
+}
+
+.yard-joystick-tick-e {
+  right: 7px;
+}
+
+.yard-joystick-tick-w {
+  left: 7px;
+}
+
 .yard-edge-label {
   background: transparent;
   border: 0;
