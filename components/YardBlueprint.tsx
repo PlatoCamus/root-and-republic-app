@@ -300,6 +300,7 @@ export function YardBlueprint({
       lengthFt: length,
       rotationDeg: 0,
       crop,
+      crops: crop === "none" ? [] : [crop],
       layoutVersion: LAYOUT_VERSION,
     };
     const clamped = clampUnrotatedOrigin(

@@ -32,7 +32,7 @@ npm run dev
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` | Local Next.js development server |
-| `npm test` | Unit tests for password hashing, session tokens, cookies, route gating, profile validation, initials, navigation, yard measurements, exclusion math, free canvas/block rotation, canvas fit helpers, crop labels, geocoding helpers, apothecary batch scaling, shopping-list aggregation, frost-date estimates, planting-calendar math, guide source tags, and the skippable app tutorial |
+| `npm test` | Unit tests for password hashing, session tokens, cookies, route gating, profile validation, initials, navigation, yard measurements, exclusion math, free canvas/block rotation, canvas fit helpers, crop labels, geocoding helpers, building-footprint fallback, lot-box geometry, placement fit, apothecary batch scaling, shopping-list aggregation, frost-date estimates, planting-calendar math, guide source tags, and tutorial UI removal |
 | `npm run lint` | ESLint |
 | `npm run build` | Production build |
 | `npm start` | Run migrations, then start Next.js on `0.0.0.0:$PORT` |
@@ -54,8 +54,8 @@ This app is intended for Railway GitHub auto-deploy.
 
 - `/` — Create Account / Sign In
 - `/onboarding` — Contact details and marketing opt-in
-- `/home` — Field Guides hub, with a skippable 5-card Quick Tour on first visit and a `?` Tour button beside the profile avatar
-- `/planner` — Yard planner with satellite tracing, exclusion zones, a full-screen true-to-scale 2D canvas, and a Planting Calendar / Gantt view
+- `/home` — Field Guides hub
+- `/planner` — Farming Sim Yard Builder with tap-your-house OSM footprint detection, a resizable $0 lot estimator, a tactile 2D canvas, and a Planting Calendar / Gantt view
 - `/apothecary` — 10-remedy Apothecary Guide
 - `/apothecary/[slug]` — Recipe detail with batch scaler, source tags, and Add to Shopping List
 - `/apothecary/shopping-list` — Cumulative shopping list with source filters
@@ -64,6 +64,6 @@ This app is intended for Railway GitHub auto-deploy.
 - `/farming` — Farming Guide grow cards
 - `/farming/[slug]` — Grow card with frost-relative planting and Add to Yard Planner
 - `/guides` — Redirects to `/home`
-- `/profile` — View/edit profile, reopen the App Tour / Tutorial, and sign out, opened from the header avatar
+- `/profile` — View/edit profile and sign out, opened from the header avatar
 
 Accounts without a saved profile receive a session-only cookie and a 15-minute signed token. Closing the browser or waiting out that window returns the visitor to `/`. After the profile is saved, the app issues the normal 30-day session cookie. `/onboarding` includes a sign-out link so a visitor can switch accounts.

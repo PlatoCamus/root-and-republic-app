@@ -10,7 +10,7 @@ import { parseYardElements } from "../lib/yard-model";
 
 describe("crop icons and labels", () => {
   it("lists the ten workshop crop icons", () => {
-    assert.deepEqual(CROP_ICON_KEYS, [
+    assert.deepEqual(CROP_ICON_KEYS.slice(0, 10), [
       "corn",
       "tomato",
       "potato",
@@ -22,6 +22,8 @@ describe("crop icons and labels", () => {
       "berries",
       "mixed_veg",
     ]);
+    assert.ok(CROP_ICON_KEYS.includes("calendula"));
+    assert.ok(CROP_ICON_KEYS.includes("turmeric"));
     assert.equal(cropMeta("tomato").shortLabel, "Tomatoes");
     assert.equal(suggestedCropLabel(10, 10, "corn"), "10×10 Corn");
     assert.equal(suggestedCropLabel(4, 8, "tomato"), "4×8 Tomatoes");
@@ -43,6 +45,7 @@ describe("crop icons and labels", () => {
     ]);
     assert.ok(parsed);
     assert.equal(parsed?.[0].crop, "none");
+    assert.deepEqual(parsed?.[0].crops, []);
     assert.equal(parsed?.[0].layoutVersion, 2);
     assert.equal(
       elementCanvasLabel(parsed?.[0].label ?? "", parsed?.[0].crop, 4, 8),

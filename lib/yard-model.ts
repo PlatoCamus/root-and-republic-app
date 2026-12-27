@@ -6,6 +6,7 @@ import {
 import {
   isCropKey,
   normalizeCrop,
+  normalizeCrops,
   type CropKey,
 } from "./yard-crops";
 import {
@@ -24,11 +25,15 @@ export const EXCLUSION_KINDS = [
 
 export const ELEMENT_KINDS = [
   "raised_bed",
+  "square_bed",
+  "in_ground_row",
   "garden_plot",
   "compost",
   "rain_barrel",
   "chicken_coop",
+  "greenhouse",
   "fruit_tree",
+  "herb_spiral",
   "custom",
 ] as const;
 
@@ -53,6 +58,7 @@ export type YardElement = {
   lengthFt: number;
   rotationDeg: number;
   crop: CropKey;
+  crops: CropKey[];
   layoutVersion: typeof LAYOUT_VERSION;
 };
 
@@ -118,13 +124,31 @@ export const ELEMENT_PRESETS: Array<{
   lengthFt: number;
 }> = [
   { kind: "raised_bed", label: "Raised Bed", widthFt: 4, lengthFt: 8 },
-  { kind: "garden_plot", label: "Garden Plot", widthFt: 10, lengthFt: 10 },
+  { kind: "square_bed", label: "Square Bed", widthFt: 4, lengthFt: 4 },
+  { kind: "in_ground_row", label: "In-Ground Row", widthFt: 3, lengthFt: 12 },
+  { kind: "chicken_coop", label: "Chicken Coop", widthFt: 8, lengthFt: 10 },
+  { kind: "greenhouse", label: "Greenhouse", widthFt: 8, lengthFt: 12 },
+  { kind: "fruit_tree", label: "Fruit Tree", widthFt: 10, lengthFt: 10 },
+  { kind: "herb_spiral", label: "Herb Spiral", widthFt: 6, lengthFt: 6 },
   { kind: "compost", label: "Compost Bin", widthFt: 4, lengthFt: 4 },
   { kind: "rain_barrel", label: "Rain Barrel", widthFt: 3, lengthFt: 3 },
-  { kind: "chicken_coop", label: "Chicken Coop", widthFt: 6, lengthFt: 8 },
-  { kind: "fruit_tree", label: "Fruit Tree", widthFt: 8, lengthFt: 8 },
+  { kind: "garden_plot", label: "Garden Plot", widthFt: 10, lengthFt: 10 },
   { kind: "custom", label: "Custom", widthFt: 4, lengthFt: 4 },
 ];
+
+export const FARM_SIM_TRAY = ELEMENT_PRESETS.filter((preset) =>
+  [
+    "raised_bed",
+    "square_bed",
+    "in_ground_row",
+    "chicken_coop",
+    "greenhouse",
+    "fruit_tree",
+    "herb_spiral",
+    "compost",
+    "rain_barrel",
+  ].includes(preset.kind),
+);
 
 const MAX_EXCLUSIONS = 20;
 const MAX_ELEMENTS = 80;
@@ -285,7 +309,8 @@ export function parseYardElements(value: unknown): YardElement[] | null {
     const xFt = readFiniteNumber(record.xFt);
     const yFt = readFiniteNumber(record.yFt);
     const widthFt = readFiniteNumber(record.widthFt);
-    const lengthFt = readFiniteNumber(record.lengthFt);
+    const lengthFt =
+      readFiniteNumber(record.lengthFt) ?? readFiniteNumber(record.depthFt);
     const rotationRaw =
       record.rotationDeg == null || record.rotationDeg === ""
         ? 0
@@ -298,7 +323,13 @@ export function parseYardElements(value: unknown): YardElement[] | null {
     if (record.crop != null && record.crop !== "" && !isCropKey(record.crop)) {
       return null;
     }
-    const crop = normalizeCrop(record.crop);
+    if (record.crops != null) {
+      if (!Array.isArray(record.crops) || record.crops.some((crop) => !isCropKey(crop))) {
+        return null;
+      }
+    }
+    const crops = normalizeCrops(record.crops, normalizeCrop(record.crop));
+    const crop = crops[0] ?? normalizeCrop(record.crop);
     if (
       !id ||
       !label ||
@@ -334,6 +365,7 @@ export function parseYardElements(value: unknown): YardElement[] | null {
       lengthFt,
       rotationDeg,
       crop,
+      crops,
       layoutVersion: LAYOUT_VERSION,
     });
   }
