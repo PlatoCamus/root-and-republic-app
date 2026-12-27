@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import { PasswordInput } from "@/components/PasswordInput";
 
 type Mode = "signup" | "signin";
 
@@ -89,20 +90,23 @@ export function AuthForm() {
             required
           />
         </label>
-        <label className="block">
-          <span className="mb-1.5 block font-display text-xs uppercase tracking-[0.16em] text-muted">
+        <div className="block">
+          <label
+            htmlFor="auth-password"
+            className="mb-1.5 block font-display text-xs uppercase tracking-[0.16em] text-muted"
+          >
             Password
-          </span>
-          <input
-            type="password"
+          </label>
+          <PasswordInput
+            key={mode}
+            id="auth-password"
             autoComplete={mode === "signup" ? "new-password" : "current-password"}
             value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            className="min-h-12 w-full rounded-xl border border-line bg-recessed px-3 text-offwhite outline-none focus:border-olive"
+            onChange={setPassword}
             required
             minLength={mode === "signup" ? 8 : 1}
           />
-        </label>
+        </div>
         {error ? <p className="text-sm text-brass">{error}</p> : null}
         <button
           type="submit"
