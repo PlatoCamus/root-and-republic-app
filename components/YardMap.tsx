@@ -8,12 +8,13 @@ import {
   measureYard,
   type LatLng,
 } from "@/lib/yard-math";
+import { lotMidpoints } from "@/lib/yard-estimator";
 import type { YardExclusion } from "@/lib/yard-model";
 
 const ESRI_WORLD_IMAGERY =
   "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
 
-export type YardTraceMode = "outer" | "exclude";
+export type YardTraceMode = "detect" | "adjust" | "exclude";
 
 type YardMapProps = {
   center: LatLng;
@@ -21,8 +22,10 @@ type YardMapProps = {
   exclusions: YardExclusion[];
   activeExclusionPoints: LatLng[];
   mode: YardTraceMode;
-  onAddPoint: (point: LatLng) => void;
+  detecting?: boolean;
+  onTapMap: (point: LatLng) => void;
   onMovePoint: (index: number, point: LatLng) => void;
+  onMoveMidpoint?: (edgeIndex: number, point: LatLng) => void;
   onMoveExclusionPoint: (
     exclusionId: string,
     index: number,
@@ -31,12 +34,12 @@ type YardMapProps = {
   onMoveActiveExclusionPoint: (index: number, point: LatLng) => void;
 };
 
-function brassIcon() {
+function brassIcon(large = false) {
   return L.divIcon({
     className: "yard-pin",
-    html: '<span class="yard-pin-dot"></span>',
-    iconSize: [18, 18],
-    iconAnchor: [9, 9],
+    html: `<span class="yard-pin-dot${large ? " yard-pin-dot-lg" : ""}"></span>`,
+    iconSize: large ? [28, 28] : [18, 18],
+    iconAnchor: large ? [14, 14] : [9, 9],
   });
 }
 
@@ -46,6 +49,15 @@ function rustIcon() {
     html: '<span class="yard-pin-dot yard-pin-dot-rust"></span>',
     iconSize: [18, 18],
     iconAnchor: [9, 9],
+  });
+}
+
+function midIcon() {
+  return L.divIcon({
+    className: "yard-pin",
+    html: '<span class="yard-pin-dot yard-pin-dot-mid"></span>',
+    iconSize: [20, 20],
+    iconAnchor: [10, 10],
   });
 }
 
@@ -119,23 +131,29 @@ export function YardMap({
   exclusions,
   activeExclusionPoints,
   mode,
-  onAddPoint,
+  detecting = false,
+  onTapMap,
   onMovePoint,
+  onMoveMidpoint,
   onMoveExclusionPoint,
   onMoveActiveExclusionPoint,
 }: YardMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
-  const onAddPointRef = useRef(onAddPoint);
+  const onTapMapRef = useRef(onTapMap);
   const onMovePointRef = useRef(onMovePoint);
+  const onMoveMidpointRef = useRef(onMoveMidpoint);
   const onMoveExclusionPointRef = useRef(onMoveExclusionPoint);
   const onMoveActiveExclusionPointRef = useRef(onMoveActiveExclusionPoint);
+  const detectingRef = useRef(detecting);
 
-  onAddPointRef.current = onAddPoint;
+  onTapMapRef.current = onTapMap;
   onMovePointRef.current = onMovePoint;
+  onMoveMidpointRef.current = onMoveMidpoint;
   onMoveExclusionPointRef.current = onMoveExclusionPoint;
   onMoveActiveExclusionPointRef.current = onMoveActiveExclusionPoint;
+  detectingRef.current = detecting;
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) {
@@ -154,7 +172,10 @@ export function YardMap({
     }).addTo(map);
 
     map.on("click", (event: L.LeafletMouseEvent) => {
-      onAddPointRef.current({ lat: event.latlng.lat, lng: event.latlng.lng });
+      if (detectingRef.current) {
+        return;
+      }
+      onTapMapRef.current({ lat: event.latlng.lat, lng: event.latlng.lng });
     });
 
     layerRef.current = L.layerGroup().addTo(map);
@@ -189,9 +210,9 @@ export function YardMap({
     points.forEach((point, index) => {
       const marker = L.marker([point.lat, point.lng], {
         draggable: true,
-        icon: brassIcon(),
+        icon: brassIcon(true),
         keyboard: true,
-        title: `Corner ${index + 1}`,
+        title: `Lot corner ${index + 1}`,
       });
       marker.on("dragend", () => {
         const next = marker.getLatLng();
@@ -200,10 +221,26 @@ export function YardMap({
       marker.addTo(layer);
     });
 
+    if (points.length >= 3 && onMoveMidpointRef.current) {
+      lotMidpoints(points).forEach((point, index) => {
+        const marker = L.marker([point.lat, point.lng], {
+          draggable: true,
+          icon: midIcon(),
+          keyboard: true,
+          title: `Lot edge ${index + 1}`,
+        });
+        marker.on("dragend", () => {
+          const next = marker.getLatLng();
+          onMoveMidpointRef.current?.(index, { lat: next.lat, lng: next.lng });
+        });
+        marker.addTo(layer);
+      });
+    }
+
     drawPolygon(layer, points, {
       color: "#c48a3a",
       fillColor: "#636b58",
-      fillOpacity: 0.28,
+      fillOpacity: 0.22,
     });
     addEdgeLabels(layer, points, "yard-edge-label");
 
@@ -225,10 +262,10 @@ export function YardMap({
         marker.addTo(layer);
       });
       drawPolygon(layer, zone.points, {
-        color: "#9e472a",
-        fillColor: "#9e472a",
-        fillOpacity: 0.38,
-        dashArray: "6 4",
+        color: zone.kind === "house" ? "#c48a3a" : "#9e472a",
+        fillColor: zone.kind === "house" ? "#5a4630" : "#9e472a",
+        fillOpacity: zone.kind === "house" ? 0.55 : 0.38,
+        dashArray: zone.kind === "house" ? undefined : "6 4",
       });
     });
 
@@ -259,7 +296,7 @@ export function YardMap({
   return (
     <div
       ref={containerRef}
-      className="yard-map h-72 w-full overflow-hidden rounded-2xl border border-line"
+      className="yard-map h-80 w-full overflow-hidden rounded-2xl border border-line"
     />
   );
 }

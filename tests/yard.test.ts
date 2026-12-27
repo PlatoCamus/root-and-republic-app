@@ -37,6 +37,7 @@ const raisedBed = {
   lengthFt: 8,
   rotationDeg: 0,
   crop: "none" as const,
+  crops: [],
   layoutVersion: 2 as const,
 };
 
@@ -168,5 +169,48 @@ describe("yard serialization", () => {
     assert.deepEqual(parseYardExclusions(null), []);
     assert.deepEqual(parseYardElements(undefined), []);
     assert.equal(plannedSpaceSqFt([raisedBed, { ...raisedBed, id: "el-2" }]), 64);
+  });
+
+  it("loads legacy yard_plans rows and new farming-sim kinds without a retrace", () => {
+    const legacy = parseYardElements([
+      {
+        id: "el-legacy",
+        label: "Raised Bed",
+        kind: "raised_bed",
+        xFt: 8,
+        yFt: 10,
+        widthFt: 4,
+        lengthFt: 8,
+        rotationDeg: 0,
+      },
+    ]);
+    assert.equal(legacy?.[0].kind, "raised_bed");
+    assert.equal(legacy?.[0].crop, "none");
+    assert.deepEqual(legacy?.[0].crops, []);
+
+    const next = validateYardPayload({
+      points: outerPoints,
+      exclusions: [houseExclusion],
+      elements: [
+        {
+          id: "el-green",
+          label: "Greenhouse",
+          kind: "greenhouse",
+          xFt: 12,
+          yFt: 14,
+          widthFt: 8,
+          depthFt: 12,
+          rotationDeg: 90,
+          crops: ["tomato", "calendula"],
+        },
+      ],
+    });
+    assert.equal(next.ok, true);
+    if (next.ok) {
+      assert.equal(next.data.elements[0].kind, "greenhouse");
+      assert.equal(next.data.elements[0].lengthFt, 12);
+      assert.deepEqual(next.data.elements[0].crops, ["tomato", "calendula"]);
+      assert.equal(next.data.elements[0].crop, "tomato");
+    }
   });
 });

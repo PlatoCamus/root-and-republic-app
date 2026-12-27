@@ -2,7 +2,17 @@
 
 import dynamic from "next/dynamic";
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { YardBlueprint } from "@/components/YardBlueprint";
+import { FarmSimYard } from "@/components/FarmSimYard";
+import {
+  DEFAULT_LOT_ACRES,
+  LOT_PRESETS,
+  exclusionBoxAround,
+  fallbackHouseRectangle,
+  lotBoxAround,
+  moveLotEdge,
+  polygonCentroidLatLng,
+  type LotPresetId,
+} from "@/lib/yard-estimator";
 import {
   EXCLUSION_PRESETS,
   type ExclusionKind,
@@ -36,12 +46,6 @@ type YardPlannerProps = {
   defaultAddress: string;
 };
 
-type ActiveExclusion = {
-  kind: ExclusionKind;
-  label: string;
-  points: LatLng[];
-};
-
 function newId() {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
     return crypto.randomUUID();
@@ -57,17 +61,14 @@ export function YardPlanner({ defaultAddress }: YardPlannerProps) {
   const [elements, setElements] = useState<YardElement[]>([]);
   const [canvasRotationDeg, setCanvasRotationDeg] = useState(0);
   const [view, setView] = useState<"map" | "canvas">("map");
-  const [traceMode, setTraceMode] = useState<YardTraceMode>("outer");
-  const [excludeKind, setExcludeKind] = useState<ExclusionKind>("house");
-  const [customExcludeLabel, setCustomExcludeLabel] = useState("Custom");
-  const [activeExclusion, setActiveExclusion] = useState<ActiveExclusion | null>(
-    null,
-  );
+  const [traceMode, setTraceMode] = useState<YardTraceMode>("detect");
+  const [lotPreset, setLotPreset] = useState<LotPresetId>("quarter");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [lookingUp, setLookingUp] = useState(false);
   const [locating, setLocating] = useState(false);
+  const [detecting, setDetecting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
@@ -115,19 +116,20 @@ export function YardPlanner({ defaultAddress }: YardPlannerProps) {
           }
           if (payload.yard.points.length >= 3) {
             setView("canvas");
-            setStatus("Saved yard canvas loaded.");
+            setStatus("Saved farming sim yard loaded.");
           } else {
             setStatus("Saved yard loaded.");
           }
-        } else if (defaultAddress) {
+        }
+        if (!cancelled) {
+          setLoaded(true);
+        }
+        if (!payload.yard && defaultAddress) {
           await lookupAddress(defaultAddress, true);
         }
       } catch {
         if (!cancelled) {
           setError("Could not load the saved yard.");
-        }
-      } finally {
-        if (!cancelled) {
           setLoaded(true);
         }
       }
@@ -140,6 +142,68 @@ export function YardPlanner({ defaultAddress }: YardPlannerProps) {
     // Initial load only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  async function detectHouse(tap: LatLng, quiet = false) {
+    setDetecting(true);
+    setError("");
+    if (!quiet) {
+      setStatus("Looking up the house footprint…");
+    }
+    try {
+      const response = await fetch(
+        `/api/planner/building-footprint?lat=${encodeURIComponent(String(tap.lat))}&lng=${encodeURIComponent(String(tap.lng))}`,
+      );
+      const payload = (await response.json()) as {
+        found?: boolean;
+        source?: "osm" | "fallback";
+        points?: LatLng[];
+        center?: LatLng;
+        error?: string;
+      };
+      const housePoints =
+        response.ok && Array.isArray(payload.points) && payload.points.length >= 3
+          ? payload.points
+          : fallbackHouseRectangle(tap);
+      const houseCenter = payload.center ?? polygonCentroidLatLng(housePoints);
+      const acres =
+        LOT_PRESETS.find((preset) => preset.id === lotPreset)?.acres ??
+        DEFAULT_LOT_ACRES;
+      setCenter(houseCenter);
+      setExclusions((current) => [
+        {
+          id: current.find((zone) => zone.kind === "house")?.id ?? newId(),
+          label: "House",
+          kind: "house",
+          points: housePoints,
+        },
+        ...current.filter((zone) => zone.kind !== "house"),
+      ]);
+      setPoints(lotBoxAround(houseCenter, acres));
+      setTraceMode("adjust");
+      setStatus(
+        payload.source === "osm"
+          ? "House detected. Drag the brass corners to snap the yard to your fence lines."
+          : "No building outline found. Resize the estimated house and yard box to match your lot.",
+      );
+    } catch {
+      const housePoints = fallbackHouseRectangle(tap);
+      setExclusions([
+        {
+          id: newId(),
+          label: "House",
+          kind: "house",
+          points: housePoints,
+        },
+      ]);
+      setPoints(lotBoxAround(tap, DEFAULT_LOT_ACRES));
+      setTraceMode("adjust");
+      setStatus(
+        "Could not reach the building lookup. Resize the estimated house and yard box.",
+      );
+    } finally {
+      setDetecting(false);
+    }
+  }
 
   async function lookupAddress(query: string, quiet = false) {
     const q = query.trim();
@@ -166,8 +230,9 @@ export function YardPlanner({ defaultAddress }: YardPlannerProps) {
         setError(payload.error || "No matching place found.");
         return;
       }
-      setCenter({ lat: payload.lat, lng: payload.lng });
-      setStatus("Map centered on that location. Tap the yard corners.");
+      const tap = { lat: payload.lat, lng: payload.lng };
+      setCenter(tap);
+      await detectHouse(tap, quiet);
     } catch {
       setError("Could not look up that address.");
     } finally {
@@ -184,12 +249,13 @@ export function YardPlanner({ defaultAddress }: YardPlannerProps) {
     setError("");
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        setCenter({
+        const tap = {
           lat: position.coords.latitude,
           lng: position.coords.longitude,
-        });
-        setStatus("Map centered on your current location.");
+        };
+        setCenter(tap);
         setLocating(false);
+        void detectHouse(tap);
       },
       () => {
         setError("Location permission was denied or unavailable.");
@@ -201,11 +267,7 @@ export function YardPlanner({ defaultAddress }: YardPlannerProps) {
 
   async function persistYard(nextView?: "map" | "canvas") {
     if (points.length < 3) {
-      setError("Trace at least three corners before saving the yard.");
-      return false;
-    }
-    if (activeExclusion && activeExclusion.points.length > 0) {
-      setError("Finish or undo the open exclusion zone before saving.");
+      setError("Set a yard boundary before saving.");
       return false;
     }
     setSaving(true);
@@ -215,7 +277,7 @@ export function YardPlanner({ defaultAddress }: YardPlannerProps) {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          label: "Quick Start Yard",
+          label: "Farming Sim Yard",
           address: address.trim() || null,
           centerLat: center.lat,
           centerLng: center.lng,
@@ -249,10 +311,10 @@ export function YardPlanner({ defaultAddress }: YardPlannerProps) {
     }
   }
 
-  async function lockInAndOpenCanvas() {
+  async function lockInAndOpenSim() {
     const saved = await persistYard("canvas");
     if (saved) {
-      setStatus("Yard locked in. Place beds and fixtures on the canvas.");
+      setStatus("Yard locked in. Drag homestead pieces onto the grass.");
     }
   }
 
@@ -268,51 +330,39 @@ export function YardPlanner({ defaultAddress }: YardPlannerProps) {
     void lookupAddress(address);
   }
 
-  function startExclusion() {
-    if (points.length < 3) {
-      setError("Trace the outer yard before excluding an area.");
-      return;
-    }
-    const preset = EXCLUSION_PRESETS.find((item) => item.kind === excludeKind);
-    const label =
-      excludeKind === "other"
-        ? customExcludeLabel.trim() || "Custom"
-        : preset?.label || "Exclusion";
-    setActiveExclusion({ kind: excludeKind, label, points: [] });
-    setTraceMode("exclude");
-    setError("");
-    setStatus(`Tap corners for ${label}.`);
+  function applyLotPreset(id: LotPresetId) {
+    setLotPreset(id);
+    const acres = LOT_PRESETS.find((preset) => preset.id === id)?.acres ?? DEFAULT_LOT_ACRES;
+    const house = exclusions.find((zone) => zone.kind === "house");
+    const origin = house
+      ? polygonCentroidLatLng(house.points)
+      : points.length > 0
+        ? polygonCentroidLatLng(points)
+        : center;
+    setPoints(lotBoxAround(origin, acres));
+    setTraceMode("adjust");
+    setStatus(`${LOT_PRESETS.find((preset) => preset.id === id)?.label} yard box placed. Drag corners to fit the fence.`);
   }
 
-  function finishExclusion() {
-    if (!activeExclusion || activeExclusion.points.length < 3) {
-      setError("Trace at least three corners for this exclusion zone.");
+  function addExclusionBox(kind: ExclusionKind) {
+    if (kind !== "driveway" && kind !== "deck" && kind !== "shed") {
       return;
     }
+    const house = exclusions.find((zone) => zone.kind === "house");
+    const origin = house ? polygonCentroidLatLng(house.points) : center;
+    const offset =
+      kind === "driveway" ? { east: 28, north: -18 } : kind === "deck" ? { east: 0, north: -22 } : { east: -26, north: 16 };
+    const preset = EXCLUSION_PRESETS.find((item) => item.kind === kind);
     setExclusions((current) => [
       ...current,
       {
         id: newId(),
-        label: activeExclusion.label,
-        kind: activeExclusion.kind,
-        points: activeExclusion.points,
+        label: preset?.label || kind,
+        kind,
+        points: exclusionBoxAround(origin, kind, offset.east, offset.north),
       },
     ]);
-    setActiveExclusion(null);
-    setTraceMode("outer");
-    setStatus(`${activeExclusion.label} excluded from the usable yard.`);
-    setError("");
-  }
-
-  function undoPoint() {
-    if (traceMode === "exclude" && activeExclusion) {
-      setActiveExclusion({
-        ...activeExclusion,
-        points: activeExclusion.points.slice(0, -1),
-      });
-      return;
-    }
-    setPoints((current) => current.slice(0, -1));
+    setStatus(`${preset?.label || kind} added. Drag its corners to fit.`);
   }
 
   if (!loaded) {
@@ -325,23 +375,21 @@ export function YardPlanner({ defaultAddress }: YardPlannerProps) {
 
   if (view === "canvas" && points.length >= 3) {
     return (
-      <div className="flex h-[calc(100dvh-8.85rem-env(safe-area-inset-bottom))] min-h-[30rem] flex-col overflow-hidden">
-        <YardBlueprint
+      <div className="flex h-[calc(100dvh-12.75rem-env(safe-area-inset-bottom))] min-h-[28rem] flex-col overflow-hidden">
+        <FarmSimYard
           points={points}
           exclusions={exclusions}
           elements={elements}
-          canvasRotationDeg={canvasRotationDeg}
           selectedId={selectedId}
           saving={saving}
           savedMessage={status === "Layout saved." ? status : ""}
           onSelect={setSelectedId}
           onChangeElements={setElements}
-          onChangeCanvasRotation={setCanvasRotationDeg}
           onSave={() => void saveLayout()}
           onEditBoundaries={() => {
             setView("map");
-            setTraceMode("outer");
-            setStatus("Adjust the satellite boundaries, then lock the yard in again.");
+            setTraceMode("adjust");
+            setStatus("Edit / re-detect the yard, then open the Farming Sim again.");
             setError("");
           }}
         />
@@ -350,22 +398,19 @@ export function YardPlanner({ defaultAddress }: YardPlannerProps) {
     );
   }
 
-  const canExclude = points.length >= 3;
-  const tracingExclusion = traceMode === "exclude" && activeExclusion;
-
   return (
     <div className="space-y-4 px-4 py-5">
       <section className="rounded-3xl border border-line bg-slate p-5">
         <p className="font-display text-xs uppercase tracking-[0.18em] text-brass">
-          Map Trace
+          $0 Yard Estimator
         </p>
         <h1 className="mt-2 font-display text-2xl font-semibold uppercase tracking-[0.08em]">
-          Yard Boundary Setup
+          Tap Your House
         </h1>
         <p className="mt-3 text-sm leading-6 text-muted">
-          Trace the outer lot on the satellite map, then mark houses, driveways,
-          and other areas that stay off the usable yard. This map step is
-          temporary setup for the 2D canvas.
+          Search an address or tap your house on the satellite map. We pull a
+          free OpenStreetMap footprint, drop a House exclusion, and size a
+          resizable yard box you can snap to the fence in a few seconds.
         </p>
       </section>
 
@@ -385,15 +430,15 @@ export function YardPlanner({ defaultAddress }: YardPlannerProps) {
           <div className="grid grid-cols-2 gap-2">
             <button
               type="submit"
-              disabled={lookingUp}
+              disabled={lookingUp || detecting}
               className="min-h-12 rounded-xl bg-olive font-display text-sm uppercase tracking-[0.12em] text-offwhite hover:bg-olive-hover disabled:opacity-70"
             >
-              {lookingUp ? "Looking up" : "Find Address"}
+              {lookingUp || detecting ? "Looking up" : "Find Address"}
             </button>
             <button
               type="button"
               onClick={useMyLocation}
-              disabled={locating}
+              disabled={locating || detecting}
               className="min-h-12 rounded-xl border border-brass font-display text-sm uppercase tracking-[0.12em] text-brass disabled:opacity-70"
             >
               {locating ? "Locating" : "Use My Location"}
@@ -403,110 +448,20 @@ export function YardPlanner({ defaultAddress }: YardPlannerProps) {
       </section>
 
       <section className="rounded-3xl border border-line bg-slate p-4">
-        <div className="mb-3 grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setTraceMode("outer");
-              setStatus("Tap the outer lot corners.");
-            }}
-            className={`min-h-11 rounded-xl font-display text-xs uppercase tracking-[0.12em] ${
-              traceMode === "outer"
-                ? "bg-olive text-offwhite"
-                : "border border-line text-offwhite"
-            }`}
-          >
-            Outer Boundary
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (!canExclude) {
-                setError("Trace at least three outer corners first.");
-                return;
-              }
-              setTraceMode("exclude");
-              setError("");
-            }}
-            disabled={!canExclude}
-            className={`min-h-11 rounded-xl font-display text-xs uppercase tracking-[0.12em] disabled:opacity-50 ${
-              traceMode === "exclude"
-                ? "bg-rust text-offwhite"
-                : "border border-line text-offwhite"
-            }`}
-          >
-            + Exclude Area
-          </button>
-        </div>
-
-        {traceMode === "exclude" ? (
-          <div className="mb-3 space-y-2">
-            <div className="flex flex-wrap gap-2">
-              {EXCLUSION_PRESETS.map((preset) => (
-                <button
-                  key={preset.kind}
-                  type="button"
-                  onClick={() => setExcludeKind(preset.kind)}
-                  className={`min-h-10 rounded-full px-3 text-xs ${
-                    excludeKind === preset.kind
-                      ? "bg-rust text-offwhite"
-                      : "border border-line text-offwhite"
-                  }`}
-                >
-                  {preset.label}
-                </button>
-              ))}
-            </div>
-            {excludeKind === "other" ? (
-              <input
-                value={customExcludeLabel}
-                onChange={(event) => setCustomExcludeLabel(event.target.value)}
-                placeholder="Custom exclusion name"
-                className="min-h-11 w-full rounded-xl border border-line bg-recessed px-3 text-offwhite outline-none focus:border-olive"
-              />
-            ) : null}
-            {!activeExclusion ? (
-              <button
-                type="button"
-                onClick={startExclusion}
-                className="min-h-11 w-full rounded-xl border border-rust font-display text-xs uppercase tracking-[0.12em] text-rust"
-              >
-                Start {excludeKind === "other" ? "Custom" : EXCLUSION_PRESETS.find((item) => item.kind === excludeKind)?.label} Zone
-              </button>
-            ) : (
-              <p className="text-sm text-muted">
-                Tracing {activeExclusion.label}. Tap corners on the satellite
-                map, then finish the zone.
-              </p>
-            )}
-          </div>
-        ) : (
-          <p className="mb-3 text-sm text-muted">
-            Tap the satellite map to drop brass corners. Drag a pin to adjust it.
-          </p>
-        )}
-
+        <p className="mb-3 text-sm text-muted">
+          {detecting
+            ? "Detecting the house footprint…"
+            : "Tap your house on the satellite map. Drag the large brass corners to fit the lot."}
+        </p>
         <YardMap
           center={center}
           points={points}
           exclusions={exclusions}
-          activeExclusionPoints={activeExclusion?.points ?? []}
+          activeExclusionPoints={[]}
           mode={traceMode}
-          onAddPoint={(point) => {
-            if (traceMode === "exclude") {
-              if (!activeExclusion) {
-                setError("Choose a zone type and start the exclusion first.");
-                return;
-              }
-              setActiveExclusion({
-                ...activeExclusion,
-                points: [...activeExclusion.points, point],
-              });
-            } else {
-              setPoints((current) => [...current, point]);
-            }
-            setStatus("");
-            setError("");
+          detecting={detecting}
+          onTapMap={(point) => {
+            void detectHouse(point);
           }}
           onMovePoint={(index, point) => {
             setPoints((current) =>
@@ -514,6 +469,9 @@ export function YardPlanner({ defaultAddress }: YardPlannerProps) {
                 itemIndex === index ? point : item,
               ),
             );
+          }}
+          onMoveMidpoint={(edgeIndex, point) => {
+            setPoints((current) => moveLotEdge(current, edgeIndex, point));
           }}
           onMoveExclusionPoint={(exclusionId, index, point) => {
             setExclusions((current) =>
@@ -529,53 +487,60 @@ export function YardPlanner({ defaultAddress }: YardPlannerProps) {
               ),
             );
           }}
-          onMoveActiveExclusionPoint={(index, point) => {
-            setActiveExclusion((current) =>
-              current
-                ? {
-                    ...current,
-                    points: current.points.map((item, itemIndex) =>
-                      itemIndex === index ? point : item,
-                    ),
-                  }
-                : current,
-            );
-          }}
+          onMoveActiveExclusionPoint={() => undefined}
         />
 
-        <div className="mt-3 grid grid-cols-2 gap-2">
+        <div className="mt-3 grid grid-cols-4 gap-2">
+          {LOT_PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() => applyLotPreset(preset.id)}
+              className={`min-h-11 rounded-xl font-display text-[11px] uppercase tracking-[0.08em] ${
+                lotPreset === preset.id
+                  ? "bg-olive text-offwhite"
+                  : "border border-line text-offwhite"
+              }`}
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-3 grid grid-cols-3 gap-2">
           <button
             type="button"
-            onClick={undoPoint}
-            className="min-h-11 rounded-xl border border-line font-display text-xs uppercase tracking-[0.12em] text-offwhite"
+            onClick={() => addExclusionBox("driveway")}
+            className="min-h-11 rounded-xl border border-line font-display text-[11px] uppercase tracking-[0.08em] text-offwhite"
           >
-            Undo Point
+            + Driveway
           </button>
-          {tracingExclusion ? (
-            <button
-              type="button"
-              onClick={finishExclusion}
-              className="min-h-11 rounded-xl bg-rust font-display text-xs uppercase tracking-[0.12em] text-offwhite"
-            >
-              Done with Zone
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                if (traceMode === "exclude") {
-                  setActiveExclusion(null);
-                } else {
-                  setPoints([]);
-                }
-                setStatus("");
-              }}
-              className="min-h-11 rounded-xl border border-line font-display text-xs uppercase tracking-[0.12em] text-offwhite"
-            >
-              Clear
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => addExclusionBox("deck")}
+            className="min-h-11 rounded-xl border border-line font-display text-[11px] uppercase tracking-[0.08em] text-offwhite"
+          >
+            + Deck
+          </button>
+          <button
+            type="button"
+            onClick={() => addExclusionBox("shed")}
+            className="min-h-11 rounded-xl border border-line font-display text-[11px] uppercase tracking-[0.08em] text-offwhite"
+          >
+            + Shed
+          </button>
         </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setTraceMode("detect");
+            setStatus("Tap your house to re-detect the footprint and yard box.");
+          }}
+          className="mt-3 min-h-11 w-full rounded-xl border border-brass font-display text-xs uppercase tracking-[0.12em] text-brass"
+        >
+          Edit / Re-detect Yard
+        </button>
 
         {exclusions.length > 0 ? (
           <ul className="mt-3 flex flex-wrap gap-2">
@@ -637,19 +602,21 @@ export function YardPlanner({ defaultAddress }: YardPlannerProps) {
           </div>
         </div>
         {points.length >= 3 ? (
-          <p className="mt-3 text-sm text-muted">{formatArea(summary.usableSqFt)}</p>
+          <p className="mt-3 text-sm text-muted">
+            Total Lot − Excluded = Net Usable Yard · {formatArea(summary.usableSqFt)}
+          </p>
         ) : (
           <p className="mt-3 text-sm text-muted">
-            Add a third outer corner to close the yard.
+            Tap your house to estimate the yard.
           </p>
         )}
         <button
           type="button"
-          onClick={() => void lockInAndOpenCanvas()}
+          onClick={() => void lockInAndOpenSim()}
           disabled={saving || points.length < 3}
           className="mt-4 min-h-12 w-full rounded-xl bg-olive font-display text-sm uppercase tracking-[0.12em] text-offwhite hover:bg-olive-hover disabled:opacity-70"
         >
-          {saving ? "Saving" : "Lock In & Open Yard Canvas"}
+          {saving ? "Saving" : "Open Farming Sim Yard"}
         </button>
       </section>
 

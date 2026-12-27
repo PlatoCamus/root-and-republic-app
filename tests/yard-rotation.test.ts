@@ -48,6 +48,7 @@ describe("free-angle rotation math", () => {
         lengthFt: 10,
         rotationDeg: 37,
         crop: "corn",
+        crops: ["corn"],
         layoutVersion: 2,
       },
       {
@@ -60,6 +61,7 @@ describe("free-angle rotation math", () => {
         lengthFt: 8,
         rotationDeg: 90,
         crop: "tomato",
+        crops: ["tomato"],
         layoutVersion: 2,
       },
     ];

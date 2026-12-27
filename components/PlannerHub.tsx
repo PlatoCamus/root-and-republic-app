@@ -26,7 +26,7 @@ export function PlannerHub({ defaultAddress }: PlannerHubProps) {
               view === "canvas" ? "bg-brass text-charcoal" : "text-muted"
             }`}
           >
-            Yard Canvas
+            Yard
           </button>
           <button
             type="button"

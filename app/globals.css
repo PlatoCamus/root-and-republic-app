@@ -90,9 +90,27 @@ select {
   border-color: #c48a3a;
 }
 
-.yard-blueprint {
+.yard-blueprint,
+.farm-sim-canvas {
   background: #171614;
   touch-action: none;
+}
+
+.farm-sim-tray {
+  -webkit-overflow-scrolling: touch;
+}
+
+.yard-pin-dot-lg {
+  width: 26px;
+  height: 26px;
+  border-width: 3px;
+}
+
+.yard-pin-dot-mid {
+  width: 14px;
+  height: 14px;
+  background: #efe9d8;
+  border-color: #c48a3a;
 }
 
 .yard-rotate-slider {
