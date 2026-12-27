@@ -1,7 +1,32 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { drawFarmSimScene, fitCamera } from "@/lib/farm-sim-draw";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
+import {
+  drawFarmSimScene,
+  fitCamera,
+  hitElement,
+  screenToWorld,
+  type Camera,
+} from "@/lib/farm-sim-draw";
+import {
+  fetchPlannedCropSlugs,
+  postPlannedCrops,
+} from "@/lib/planned-crops-client";
+import {
+  bedIsOnCalendar,
+  calendarActionLabel,
+  cropNamesForSlugs,
+  formatAddedToCalendarNote,
+  growCardSlugsForBed,
+  plantedCalendarBeds,
+} from "@/lib/yard-calendar";
+import { cropMeta, plantedCrops } from "@/lib/yard-crops";
 import {
   computeExclusionSummary,
   formatArea,
@@ -32,10 +57,15 @@ export function YardPreview({
 }: YardPreviewProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
+  const cameraRef = useRef<Camera>({ x: 0, y: 0, zoom: 1, rotationDeg: 0 });
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [resetError, setResetError] = useState("");
+  const [plannedSlugs, setPlannedSlugs] = useState<string[]>([]);
+  const [selectedBedId, setSelectedBedId] = useState<string | null>(null);
+  const [calendarNote, setCalendarNote] = useState("");
+  const [calendarBusyId, setCalendarBusyId] = useState<string | null>(null);
   const projection = useMemo(
     () => projectPolygonsToLocalFeet(points, exclusions),
     [points, exclusions],
@@ -44,6 +74,9 @@ export function YardPreview({
     () => computeExclusionSummary(points, exclusions),
     [points, exclusions],
   );
+  const plantedBeds = useMemo(() => plantedCalendarBeds(elements), [elements]);
+  const selectedBed =
+    plantedBeds.find((element) => element.id === selectedBedId) ?? null;
 
   useEffect(() => {
     const wrap = wrapRef.current;
@@ -57,6 +90,24 @@ export function YardPreview({
     const observer = new ResizeObserver(update);
     observer.observe(wrap);
     return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadPlanned() {
+      try {
+        const slugs = await fetchPlannedCropSlugs();
+        if (!cancelled) {
+          setPlannedSlugs(slugs);
+        }
+      } catch {
+        // Preview calendar actions stay available if the list cannot load.
+      }
+    }
+    void loadPlanned();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -81,6 +132,7 @@ export function YardPreview({
       PX_PER_FT,
       canvasRotationDeg,
     );
+    cameraRef.current = camera;
     try {
       drawFarmSimScene(ctx, {
         outer: projection.outer,
@@ -90,6 +142,7 @@ export function YardPreview({
         width: size.width,
         height: size.height,
         pxPerFt: PX_PER_FT,
+        selectedId: selectedBedId,
       });
     } catch {
       ctx.fillStyle = "#171614";
@@ -100,6 +153,7 @@ export function YardPreview({
     elements,
     projection.exclusions,
     projection.outer,
+    selectedBedId,
     size.height,
     size.width,
   ]);
@@ -130,6 +184,54 @@ export function YardPreview({
     setConfirmOpen(false);
   }
 
+  async function addBedToCalendar(element: YardElement) {
+    const slugs = growCardSlugsForBed(element);
+    if (slugs.length === 0 || bedIsOnCalendar(slugs, plannedSlugs)) {
+      return;
+    }
+    setCalendarBusyId(element.id);
+    setCalendarNote("");
+    try {
+      const result = await postPlannedCrops(slugs);
+      if (!result.ok) {
+        setCalendarNote(
+          result.error || "Could not add those crops to the planting calendar.",
+        );
+        return;
+      }
+      setPlannedSlugs(result.slugs);
+      setCalendarNote(formatAddedToCalendarNote(cropNamesForSlugs(slugs)));
+    } catch {
+      setCalendarNote("Could not add those crops to the planting calendar.");
+    } finally {
+      setCalendarBusyId(null);
+    }
+  }
+
+  function onPreviewPointer(event: ReactPointerEvent<HTMLCanvasElement>) {
+    const canvas = canvasRef.current;
+    if (!canvas) {
+      return;
+    }
+    const rect = canvas.getBoundingClientRect();
+    const world = screenToWorld(
+      { x: event.clientX - rect.left, y: event.clientY - rect.top },
+      cameraRef.current,
+      canvas.clientWidth,
+      canvas.clientHeight,
+      PX_PER_FT,
+    );
+    const hit = [...elements]
+      .reverse()
+      .find((element) => hitElement(world, element));
+    if (hit && growCardSlugsForBed(hit).length > 0) {
+      setSelectedBedId(hit.id);
+      setCalendarNote("");
+      return;
+    }
+    onEditYard();
+  }
+
   return (
     <div className="space-y-4 px-4 py-5">
       <section className="rounded-3xl border border-line bg-slate p-4">
@@ -140,20 +242,101 @@ export function YardPreview({
           Your Yard
         </h1>
         <p className="mt-2 text-sm leading-6 text-muted">
-          Tap the preview or Edit Yard to open the full-screen builder.
+          Tap a planted bed to add its crops to the Planting Calendar, or tap
+          elsewhere to open the full-screen builder.
         </p>
       </section>
 
-      <button
-        type="button"
-        onClick={onEditYard}
-        className="block w-full overflow-hidden rounded-3xl border border-line bg-header text-left"
-        aria-label="Open yard builder"
-      >
+      <div className="overflow-hidden rounded-3xl border border-line bg-header">
         <div ref={wrapRef} className="relative h-72 w-full">
-          <canvas ref={canvasRef} className="farm-sim-canvas h-full w-full" />
+          <canvas
+            ref={canvasRef}
+            className="farm-sim-canvas h-full w-full touch-none"
+            onPointerUp={onPreviewPointer}
+            aria-label="Saved yard preview"
+          />
         </div>
-      </button>
+      </div>
+
+      {selectedBed ? (
+        <section className="rounded-2xl border border-line bg-slate p-3">
+          <p className="truncate text-sm text-offwhite">{selectedBed.label}</p>
+          <p className="mt-1 text-xs text-muted">
+            {cropNamesForSlugs(growCardSlugsForBed(selectedBed)).join(" · ")}
+          </p>
+          <button
+            type="button"
+            disabled={
+              calendarBusyId === selectedBed.id ||
+              bedIsOnCalendar(growCardSlugsForBed(selectedBed), plannedSlugs)
+            }
+            onClick={() => void addBedToCalendar(selectedBed)}
+            className={`mt-2 min-h-11 w-full rounded-xl font-display text-xs uppercase tracking-[0.12em] ${
+              bedIsOnCalendar(growCardSlugsForBed(selectedBed), plannedSlugs)
+                ? "border border-brass bg-olive/40 text-brass"
+                : "bg-olive text-offwhite ring-1 ring-brass"
+            } disabled:opacity-80`}
+          >
+            {calendarBusyId === selectedBed.id
+              ? "Adding"
+              : calendarActionLabel(
+                  bedIsOnCalendar(growCardSlugsForBed(selectedBed), plannedSlugs),
+                )}
+          </button>
+        </section>
+      ) : null}
+
+      {plantedBeds.length > 0 ? (
+        <section className="rounded-3xl border border-line bg-slate p-4">
+          <h2 className="font-display text-sm uppercase tracking-[0.16em] text-muted">
+            Planted Beds
+          </h2>
+          <ul className="mt-3 space-y-2">
+            {plantedBeds.map((element) => {
+              const slugs = growCardSlugsForBed(element);
+              const onCalendar = bedIsOnCalendar(slugs, plannedSlugs);
+              const crops = plantedCrops(element.crops, element.crop);
+              return (
+                <li
+                  key={element.id}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-line bg-recessed px-3 py-2"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedBedId(element.id);
+                      setCalendarNote("");
+                    }}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    <p className="truncate text-sm text-offwhite">{element.label}</p>
+                    <p className="truncate text-xs text-muted">
+                      {crops.map((crop) => cropMeta(crop).shortLabel).join(" · ")}
+                    </p>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={calendarBusyId === element.id || onCalendar}
+                    onClick={() => void addBedToCalendar(element)}
+                    className={`min-h-10 shrink-0 rounded-xl px-3 font-display text-[10px] uppercase tracking-[0.1em] ${
+                      onCalendar
+                        ? "border border-brass text-brass"
+                        : "bg-olive text-offwhite ring-1 ring-brass"
+                    } disabled:opacity-80`}
+                  >
+                    {calendarBusyId === element.id
+                      ? "Adding"
+                      : calendarActionLabel(onCalendar)}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {calendarNote ? (
+            <p className="mt-2 text-xs text-muted">{calendarNote}</p>
+          ) : null}
+        </section>
+      ) : null}
 
       <button
         type="button"

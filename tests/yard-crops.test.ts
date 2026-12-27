@@ -137,9 +137,9 @@ describe("plant crop categories", () => {
       cropsForPlantTab("apothecary").map((crop) => crop.key),
       [...APOTHECARY_CROP_KEYS],
     );
-    assert.equal(growCardSlugForCrop("tomato"), null);
-    assert.equal(growCardSlugForCrop("corn"), null);
-    assert.equal(growCardSlugForCrop("potato"), null);
+    assert.equal(growCardSlugForCrop("tomato"), "tomatoes");
+    assert.equal(growCardSlugForCrop("corn"), "sweet-corn");
+    assert.equal(growCardSlugForCrop("potato"), "potatoes");
     assert.equal(growCardSlugForCrop("garlic"), "garlic");
     assert.equal(growCardSlugForCrop("calendula"), "calendula");
     assert.equal(growCardSlugForCrop("yellow-onion"), "yellow-onion");

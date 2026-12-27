@@ -76,10 +76,12 @@ describe("foraging and farming postgres stores", { skip: !databaseUrl }, () => {
   it("adds and removes planned crops and stores frost overrides", async () => {
     await addPlannedCrop(userId, "calendula");
     await addPlannedCrop(userId, "garlic");
+    await addPlannedCrop(userId, "tomatoes");
+    await addPlannedCrop(userId, "tomatoes");
     const planned = await listPlannedCrops(userId);
     assert.deepEqual(
       planned.map((crop) => crop.cropSlug),
-      ["calendula", "garlic"],
+      ["calendula", "garlic", "tomatoes"],
     );
     await saveClimateOverride(userId, {
       usdaZone: "7b",
@@ -92,7 +94,7 @@ describe("foraging and farming postgres stores", { skip: !databaseUrl }, () => {
     const remaining = await removePlannedCrop(userId, "garlic");
     assert.deepEqual(
       remaining.map((crop) => crop.cropSlug),
-      ["calendula"],
+      ["calendula", "tomatoes"],
     );
   });
 });

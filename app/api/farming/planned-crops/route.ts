@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import {
-  addPlannedCrop,
+  addPlannedCrops,
   isGrowCardSlug,
   listPlannedCrops,
+  plannedCropSlugsFromBody,
   removePlannedCrop,
 } from "@/lib/planned-crops";
 import { requireCompletedProfile } from "@/lib/require-profile";
@@ -34,14 +35,11 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
-  const cropSlug =
-    body && typeof body === "object" && "cropSlug" in body
-      ? String((body as { cropSlug?: unknown }).cropSlug ?? "").trim()
-      : "";
-  if (!isGrowCardSlug(cropSlug)) {
+  const cropSlugs = plannedCropSlugsFromBody(body);
+  if (cropSlugs.length === 0 || cropSlugs.some((slug) => !isGrowCardSlug(slug))) {
     return NextResponse.json({ error: "Unknown grow card." }, { status: 400 });
   }
-  const crops = await addPlannedCrop(gate.userId, cropSlug);
+  const crops = await addPlannedCrops(gate.userId, cropSlugs);
   return NextResponse.json({ crops });
 }
 
