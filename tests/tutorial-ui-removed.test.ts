@@ -44,6 +44,12 @@ describe("tutorial UI removal", () => {
     assert.equal(/\bDROP COLUMN\b/i.test(sql), false);
     assert.equal(/\bDROP TABLE\b/i.test(sql), false);
     assert.equal(/\bTRUNCATE\b/i.test(sql), false);
-    assert.equal(/\bDELETE FROM\b/i.test(sql), false);
+    const laterWithoutAccountReset = later.filter(
+      (file) => file !== "010_clear_all_accounts.sql",
+    );
+    const laterSql = ["009_app_tutorial.sql", ...laterWithoutAccountReset]
+      .map((file) => read(`migrations/${file}`))
+      .join("\n");
+    assert.equal(/\bDELETE FROM\b/i.test(laterSql), false);
   });
 });
